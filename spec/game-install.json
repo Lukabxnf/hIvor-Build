@@ -1,0 +1,496 @@
+{
+  "archive_bytes": 223524199360,
+  "archive_counts": {
+    ".rpf": 22,
+    ".ttpf": 57
+  },
+  "description": "Local original install input contract, no copyrighted file bytes",
+  "engine_sha256": "e95020b2fa4a721db3df59fdecf75621730ac559d8835252f6c3b658d5a08993",
+  "files": [
+    {
+      "path": "game_scarlett_master.exe",
+      "sha256": "e95020b2fa4a721db3df59fdecf75621730ac559d8835252f6c3b658d5a08993",
+      "size": 120181760
+    },
+    {
+      "path": "bink2w64.dll",
+      "sha256": "2a62430108387a1f995d0d805318fbce61110962c3053f4c6937895de35e7e3f",
+      "size": 259072
+    },
+    {
+      "magic": "9FPR",
+      "path": "anim.rpf",
+      "sample_sha256": "509ab0d3c32d8ab1dd0475893e66a1775fdb68b63da1831afbec19e4679f237d",
+      "size": 4407626384
+    },
+    {
+      "magic": "9FPR",
+      "path": "appdata0.rpf",
+      "sample_sha256": "d9d4d2ddcd23e73a8862fbb5d5b53ca259e454f90319910d88f3a5c8da212535",
+      "size": 8880
+    },
+    {
+      "magic": "9FPR",
+      "path": "audio.rpf",
+      "sample_sha256": "1db25bfcfe7023542ce4cdf7f3d96a3595d45907220e3e70c4d506fa6f8d6c7f",
+      "size": 28543454672
+    },
+    {
+      "magic": "9FPR",
+      "path": "common.rpf",
+      "sample_sha256": "43a64bb34af6d921e2c9d2205da277bbbe9c312937e0346fcaa19e02b9e802d0",
+      "size": 6642192
+    },
+    {
+      "magic": "RDS5",
+      "path": "data/ttdb/graphics/ttdb_graphics.ttpf",
+      "sample_sha256": "5e15eb9b9f94be8a20145cb142fc87593092686099dded51e05032c447582306",
+      "size": 34411776
+    },
+    {
+      "magic": "RDS5",
+      "path": "data/ttdb/interiors/ttdb_interiors_0_3.ttpf",
+      "sample_sha256": "fc0e777bf0e143e987bc6a754e7caffef273bd71cc491bdce01e77af4fe99d0a",
+      "size": 883202048
+    },
+    {
+      "magic": "RDS5",
+      "path": "data/ttdb/interiors/ttdb_interiors_1_3.ttpf",
+      "sample_sha256": "7e1ed88c12e271f13bfdbff0de534b8b259433d9ec8cbd88f0ef94dae0beff07",
+      "size": 898113536
+    },
+    {
+      "magic": "RDS5",
+      "path": "data/ttdb/interiors/ttdb_interiors_2_3.ttpf",
+      "sample_sha256": "74b6db87950bddc47ee67fcc8b78519e7368427db9ffbe00246d7bf0f7379041",
+      "size": 881431552
+    },
+    {
+      "magic": "RDS5",
+      "path": "data/ttdb/interiors/ttdb_interiors_3_3.ttpf",
+      "sample_sha256": "22e163ae5dfa66dec08e823850a88a074fce74baf8ba07323843c876f2814314",
+      "size": 900875008
+    },
+    {
+      "magic": "RDS5",
+      "path": "data/ttdb/lighting/lighting.ttpf",
+      "sample_sha256": "3adcb7376243a6098ab6882cc16618ad65025f83f767873cfe06a3d6e7af8011",
+      "size": 151531776
+    },
+    {
+      "magic": "RDS5",
+      "path": "data/ttdb/maps/ttdb_maps_0_7.ttpf",
+      "sample_sha256": "ec49257bddacd54b50e82e589bc8e4cf5bd3d7706d760ee48701d604ed705e8f",
+      "size": 1765679616
+    },
+    {
+      "magic": "RDS5",
+      "path": "data/ttdb/maps/ttdb_maps_1_7.ttpf",
+      "sample_sha256": "b99f08502e5237ffb0267bcc4eb6fa25f33a935cc93e7aa2422074eee08f8c22",
+      "size": 1746187776
+    },
+    {
+      "magic": "RDS5",
+      "path": "data/ttdb/maps/ttdb_maps_2_7.ttpf",
+      "sample_sha256": "eef888a4069d137ca5929bf835b36d330b8e14e2f482cadf148e50da198d7285",
+      "size": 1818806528
+    },
+    {
+      "magic": "RDS5",
+      "path": "data/ttdb/maps/ttdb_maps_3_7.ttpf",
+      "sample_sha256": "f2fdc5923ee3bfc5cb3a5191e09c9697f463c36fa35f758eb18a2d7088745399",
+      "size": 1787349760
+    },
+    {
+      "magic": "RDS5",
+      "path": "data/ttdb/maps/ttdb_maps_4_7.ttpf",
+      "sample_sha256": "244967d110f13ed88a70d5104100b140210e3b31a923fc3d27d626cf761db0c9",
+      "size": 1791670784
+    },
+    {
+      "magic": "RDS5",
+      "path": "data/ttdb/maps/ttdb_maps_5_7.ttpf",
+      "sample_sha256": "cabbfdfb33d6739b0bc55acf0ea6b37d44ac8cd2d25f055487d922af26cff22d",
+      "size": 1840029440
+    },
+    {
+      "magic": "RDS5",
+      "path": "data/ttdb/maps/ttdb_maps_6_7.ttpf",
+      "sample_sha256": "7d7663fb0739c7ddcb3472631c54113daabb344ce86dc0909222af41ff566e77",
+      "size": 1745923072
+    },
+    {
+      "magic": "RDS5",
+      "path": "data/ttdb/maps/ttdb_maps_7_7.ttpf",
+      "sample_sha256": "7ba8a43f6c994d04dc00a4baf764bc7c6670c0ac0384bf9e6bb004656746677c",
+      "size": 1755748608
+    },
+    {
+      "magic": "RDS5",
+      "path": "data/ttdb/peds/decorations_0_3.ttpf",
+      "sample_sha256": "bfb5662537cad492d649713450f63ce22d9ede7a8999f914d27ceea6b5dea6d0",
+      "size": 494316032
+    },
+    {
+      "magic": "RDS5",
+      "path": "data/ttdb/peds/decorations_1_3.ttpf",
+      "sample_sha256": "b5689a4674cebc0d0c018f4c9ac3a95bb19f856253859804edb984307e8019b9",
+      "size": 510001152
+    },
+    {
+      "magic": "RDS5",
+      "path": "data/ttdb/peds/decorations_2_3.ttpf",
+      "sample_sha256": "95177dcb4436fdd59d58c129a043422f4f1eefadeadc93f628c1f26ae718dd9c",
+      "size": 491507456
+    },
+    {
+      "magic": "RDS5",
+      "path": "data/ttdb/peds/decorations_3_3.ttpf",
+      "sample_sha256": "9b5edacb497056f76ba18b869e52e7c7c8efdaa4c6ae226a9a9542fcf7f5e759",
+      "size": 497391360
+    },
+    {
+      "magic": "RDS5",
+      "path": "data/ttdb/peds/peds_loose.ttpf",
+      "sample_sha256": "9f9bfe962221668a1e9cd1891625f7eca0cb35c8d5675190200f8f3f17b15dc3",
+      "size": 135676160
+    },
+    {
+      "magic": "RDS5",
+      "path": "data/ttdb/peds/ttdb_peds_0_3.ttpf",
+      "sample_sha256": "96e1a3cc8cfdacccfb9298c7478149000c1a9bcbf9f70b600caa2be31bacdfb1",
+      "size": 953116416
+    },
+    {
+      "magic": "RDS5",
+      "path": "data/ttdb/peds/ttdb_peds_1_3.ttpf",
+      "sample_sha256": "4ef1a62617fd81ca8e2129d42ab6391815533e178fc660b8e54c767cd296faae",
+      "size": 965556736
+    },
+    {
+      "magic": "RDS5",
+      "path": "data/ttdb/peds/ttdb_peds_2_3.ttpf",
+      "sample_sha256": "157ff6d357ce5cd0b8c72c088999eb28e6dc36e8d8e9527149964279d5091231",
+      "size": 937699072
+    },
+    {
+      "magic": "RDS5",
+      "path": "data/ttdb/peds/ttdb_peds_3_3.ttpf",
+      "sample_sha256": "2c628788901380f7e09cc3ff020bdaf6b27cd7c10733df98faaa5222f2129324",
+      "size": 957291520
+    },
+    {
+      "magic": "RDS5",
+      "path": "data/ttdb/props/octa_imposters.ttpf",
+      "sample_sha256": "db2c31779f70c4a6e95af520eef92a91b5539d7549c650ab70186ace73f10215",
+      "size": 983620352
+    },
+    {
+      "magic": "RDS5",
+      "path": "data/ttdb/props/ttdb_props_0_3.ttpf",
+      "sample_sha256": "0913eb4bc2e45e28d4bb141f0be75f19102c1832b4fc569ac96c77b78c7871d2",
+      "size": 1304458240
+    },
+    {
+      "magic": "RDS5",
+      "path": "data/ttdb/props/ttdb_props_1_3.ttpf",
+      "sample_sha256": "134dace4cfa5b02c2658fad77f8682e4667a93d809dc80b9035e95f2948c5f48",
+      "size": 1256908800
+    },
+    {
+      "magic": "RDS5",
+      "path": "data/ttdb/props/ttdb_props_2_3.ttpf",
+      "sample_sha256": "97ba0243e25c28a0f5b9367b1129d92dafe737a04cf19da622b355cdb3b23450",
+      "size": 1239990784
+    },
+    {
+      "magic": "RDS5",
+      "path": "data/ttdb/props/ttdb_props_3_3.ttpf",
+      "sample_sha256": "4304171d71757cf2193cdfb9f6eb6842317275d1dec8dfb5f26d73947f324363",
+      "size": 1328911616
+    },
+    {
+      "magic": "RDS5",
+      "path": "data/ttdb/terrain/ttdb_terrain_0_7.ttpf",
+      "sample_sha256": "d299bce830906e3b787f7c24e4cd121f99a2650ce99175b3543b10a7dc58131b",
+      "size": 2775084288
+    },
+    {
+      "magic": "RDS5",
+      "path": "data/ttdb/terrain/ttdb_terrain_1_7.ttpf",
+      "sample_sha256": "970ddba7b9e04dc64f5f9735fb5fdcc4e419fb453dc89faca103a57858390a79",
+      "size": 2739444480
+    },
+    {
+      "magic": "RDS5",
+      "path": "data/ttdb/terrain/ttdb_terrain_2_7.ttpf",
+      "sample_sha256": "afac0974d9126b1e73c67d9fdd4afb9e4f12d8b6f6ea581caf3132c04d371913",
+      "size": 2780145920
+    },
+    {
+      "magic": "RDS5",
+      "path": "data/ttdb/terrain/ttdb_terrain_3_7.ttpf",
+      "sample_sha256": "9f7f1f51141476b7db7a755f61932cf70161d4f3086de5b545d60dee92d93532",
+      "size": 2718679808
+    },
+    {
+      "magic": "RDS5",
+      "path": "data/ttdb/terrain/ttdb_terrain_4_7.ttpf",
+      "sample_sha256": "df588603e23d90b3d50b98dd52f479440f06c5e1a6d7fcfa578a50721452c603",
+      "size": 2741339648
+    },
+    {
+      "magic": "RDS5",
+      "path": "data/ttdb/terrain/ttdb_terrain_5_7.ttpf",
+      "sample_sha256": "4ae736e6b0d4c1a04c13bdf55fb657ac9faa98e27a70f92edf453eecb7f5aebd",
+      "size": 2674379008
+    },
+    {
+      "magic": "RDS5",
+      "path": "data/ttdb/terrain/ttdb_terrain_6_7.ttpf",
+      "sample_sha256": "ed91645d92319eaa73e1b9374633fb4cdf1e10fe2216811782b660d6869c7b23",
+      "size": 2688808960
+    },
+    {
+      "magic": "RDS5",
+      "path": "data/ttdb/terrain/ttdb_terrain_7_7.ttpf",
+      "sample_sha256": "8dd0877ea2a0af4ab44ffd4d95dec43caecedc08ac875bc41b3745c298f93caa",
+      "size": 2828296704
+    },
+    {
+      "magic": "RDS5",
+      "path": "data/ttdb/terrain/ttdb_terrain_image_based_0_1.ttpf",
+      "sample_sha256": "4f251b5ab0033dadc717558171b8973f0884b2e087c024352ccf8d1a78aa2b06",
+      "size": 1946070528
+    },
+    {
+      "magic": "RDS5",
+      "path": "data/ttdb/terrain/ttdb_terrain_image_based_1_1.ttpf",
+      "sample_sha256": "89a307d4b1ddd8b61ae49daa449cff172dbc3b752a80bab70ae1be728df14ce2",
+      "size": 1890978048
+    },
+    {
+      "magic": "RDS5",
+      "path": "data/ttdb/ui/platform.ttpf",
+      "sample_sha256": "4019d122cff7126520b9666ebde1b656997424ff105fccac3694fe0bf4a05a37",
+      "size": 222976
+    },
+    {
+      "magic": "RDS5",
+      "path": "data/ttdb/ui/ttdb_ui.ttpf",
+      "sample_sha256": "be9bef51967f916f7aba0aa3d4bde1a9b2a886abfa389b2fc90f447907384413",
+      "size": 845115648
+    },
+    {
+      "magic": "RDS5",
+      "path": "data/ttdb/vehicles/ttdb_vehicles.ttpf",
+      "sample_sha256": "d5a43bb068f4b1844f73bf4ded5738386a41b47f72cb70dfdd7b060db1168486",
+      "size": 195418624
+    },
+    {
+      "magic": "RDS5",
+      "path": "data/ttdb/vehicles/ttdb_vehicles_loose_0_1.ttpf",
+      "sample_sha256": "5d78fb88207a1a6903a505a311b63b9c2c096e0bbc2c37cc9a2536f1f6b4511b",
+      "size": 838474496
+    },
+    {
+      "magic": "RDS5",
+      "path": "data/ttdb/vehicles/ttdb_vehicles_loose_1_1.ttpf",
+      "sample_sha256": "a976b218d6e5f93efcf9b42ffece3e254f373240b70fe18fb366a7ea1dc8eeb5",
+      "size": 890206208
+    },
+    {
+      "magic": "RDS5",
+      "path": "data/ttdb/vfx/ttdb_vfx.ttpf",
+      "sample_sha256": "18efad6d8cb76e6bcaa1622961950137d8b8cf286b765950318d43b984fae4b5",
+      "size": 238897664
+    },
+    {
+      "magic": "RDS5",
+      "path": "data/ttdb/weapons/ttdb_weapons.ttpf",
+      "sample_sha256": "5d2b1d2d19ba4968097ece50a09f371d19ed0cd189df98ab19e3a42bfb1750cd",
+      "size": 1421518080
+    },
+    {
+      "magic": "RDS5",
+      "path": "data/ttdb/weapons/weapon_liveries.ttpf",
+      "sample_sha256": "f1b33b4c68d7acf624a1774bc389bb97bb8fe59ff521e02a0cb025d95c1a568f",
+      "size": 739758848
+    },
+    {
+      "magic": "9FPR",
+      "path": "data.rpf",
+      "sample_sha256": "6759e5727b6ca5f3b656306977b49db30e7914e15601e74f8b26b77a669d38e8",
+      "size": 481544304
+    },
+    {
+      "magic": "9FPR",
+      "path": "levels.rpf",
+      "sample_sha256": "a1c20694f58bf1c287f0e8d93ef749226282c823989c00620ddd87b87809047d",
+      "size": 76155065056
+    },
+    {
+      "magic": "9FPR",
+      "path": "movies.rpf",
+      "sample_sha256": "9f0bc0590f8e00f5b63c861e9ddaf9427cb067c3b40974bf18c3176a5922e356",
+      "size": 8832481776
+    },
+    {
+      "magic": "9FPR",
+      "path": "navmeshes.rpf",
+      "sample_sha256": "8d40ff7486086394ca55d6bdb9908e4e06b7b80f371a4fcbb3410541ffeab565",
+      "size": 6707512496
+    },
+    {
+      "magic": "9FPR",
+      "path": "pack/core_bvh4/core_bvh4.rpf",
+      "sample_sha256": "567f69241525793eb46bd50071888439de095ab67d942183becc8fe21a5f3548",
+      "size": 8297921520
+    },
+    {
+      "magic": "9FPR",
+      "path": "pack/core_licenses/core_licenses_data.rpf",
+      "sample_sha256": "6ca2574aa699b4583f110c6b3e3ae605a6a0ca8c36d65769f76e3beb58e93751",
+      "size": 13536
+    },
+    {
+      "magic": "9FPR",
+      "path": "pack/core_restofworld/core_restofworld.rpf",
+      "sample_sha256": "183762d8ab42c7a176c113bc2bc53469f9c7a8592d56bae9d9581bc8eaa9515c",
+      "size": 1295760752
+    },
+    {
+      "magic": "RDS5",
+      "path": "pack/core_restofworld/data/ttdb/peds/ttdb_peds.ttpf",
+      "sample_sha256": "4d62dd965350abdddd26101d5496f533f0c18ab47f8014ea8a8c32f7c16a8320",
+      "size": 24529408
+    },
+    {
+      "magic": "RDS5",
+      "path": "pack/core_restofworld/data/ttdb/props/ttdb_props.ttpf",
+      "sample_sha256": "af13cd65b4bd4273687827e7607fe82927406b23de846897cd9ccda07e5bd9fa",
+      "size": 35286784
+    },
+    {
+      "magic": "RDS5",
+      "path": "pack/core_restofworld/data/ttdb/textures_loose.ttpf",
+      "sample_sha256": "9f89b9966fa698a32b1b93f29e36edabb68b2f3573fe7e59f3ddab73dbef0c9c",
+      "size": 21081856
+    },
+    {
+      "magic": "RDS5",
+      "path": "pack/core_restofworld/data/ttdb/ui/ttdb_ui.ttpf",
+      "sample_sha256": "c9c033af50b1eba93b78512eab7d95b2ec95f7ea31cc398e0dfba91b7911b1c5",
+      "size": 4729600
+    },
+    {
+      "magic": "RDS5",
+      "path": "pack/core_restofworld/data/ttdb/vfx/ttdb_vfx.ttpf",
+      "sample_sha256": "433ef0985a03fcc06993c9538be22210d87cebf6b24bdaf634c7b43242b14691",
+      "size": 3129600
+    },
+    {
+      "magic": "9FPR",
+      "path": "pack/core_restofworld001/core_restofworld001.rpf",
+      "sample_sha256": "6d3e9619c1818e6508ec32a7ca0cb9d2087deadc88cdfc2b009b64c7f39241f7",
+      "size": 791984
+    },
+    {
+      "magic": "RDS5",
+      "path": "pack/core_restofworld001/data/ttdb/ui/ttdb_ui.ttpf",
+      "sample_sha256": "9bfb5f4b85be2f6d1d93b2ed83df94a2021346448816b61fd9c08d7d05b8a43c",
+      "size": 38656
+    },
+    {
+      "magic": "RDS5",
+      "path": "pack/shared_minigame000/data/ttdb/maps/ttdb_maps.ttpf",
+      "sample_sha256": "2749405711bc351592edc8bccfcaa48881fe4a9bbd52893196b6da1be1e3accf",
+      "size": 193522176
+    },
+    {
+      "magic": "RDS5",
+      "path": "pack/shared_minigame000/data/ttdb/terrain/ttdb_terrain_image_based.ttpf",
+      "sample_sha256": "42749c15cfbe146c225f7fabf4bc2afb2ad8f340c8b5fea0931e011973c57036",
+      "size": 1427712
+    },
+    {
+      "magic": "9FPR",
+      "path": "pack/shared_minigame000/shared_minigame000.rpf",
+      "sample_sha256": "fa72d8a3c224031e5daf4a0432452214b774bbd20427309491369c280f8b48be",
+      "size": 810581008
+    },
+    {
+      "magic": "9FPR",
+      "path": "pack/shared_minigame000_bvh4/shared_minigame000_bvh4.rpf",
+      "sample_sha256": "10a8a35557b901a3aa732d4fb223477184dec03602e5735401384b2f6d3b6325",
+      "size": 61987040
+    },
+    {
+      "magic": "RDS5",
+      "path": "pack/story000/data/ttdb/maps/ttdb_maps.ttpf",
+      "sample_sha256": "ec88a2fa1a231225e4e4868ecbf18e76a2647c4468ee1d8cca94cdadffe8bd6a",
+      "size": 697378560
+    },
+    {
+      "magic": "RDS5",
+      "path": "pack/story000/data/ttdb/terrain/ttdb_terrain_image_based.ttpf",
+      "sample_sha256": "f66106be7fdd08c5e5235258faccc9d5a990dc77cf77f255e9e4ddec5abd3015",
+      "size": 222333440
+    },
+    {
+      "magic": "RDS5",
+      "path": "pack/story000/data/ttdb/vfx/ttdb_vfx.ttpf",
+      "sample_sha256": "1dc614e00d2e11bd0f0c026d1c42b9d58c4e702be7ac1ddec7d3dba4f9675e52",
+      "size": 3357184
+    },
+    {
+      "magic": "9FPR",
+      "path": "pack/story000/story000.rpf",
+      "sample_sha256": "aeb677242377f99c830ee33239c28f6d5fb23b38600069f5d0cc5d391e51cd34",
+      "size": 20022508672
+    },
+    {
+      "magic": "9FPR",
+      "path": "pack/story000/story000_script.rpf",
+      "sample_sha256": "698703b3b37c5b3f5c2125fc4765ebfc6a589d02905997456ecd02b0595c29ca",
+      "size": 78023728
+    },
+    {
+      "magic": "9FPR",
+      "path": "pack/story000_bvh4/story000_bvh4.rpf",
+      "sample_sha256": "b9f86219f835c769ca86274f933ab35423af45dad33f130d5c5e4727450ffd24",
+      "size": 5632
+    },
+    {
+      "magic": "9FPR",
+      "path": "pack/story000_restofworld/story000_restofworld.rpf",
+      "sample_sha256": "cfad6cff998fbe621c618594c4c43687ee1446e6b3193c805f73a9afa8129b64",
+      "size": 198354992
+    },
+    {
+      "magic": "9FPR",
+      "path": "packs.rpf",
+      "sample_sha256": "45f7530c33a3c34476bdeaad7f7cb9cd66372c0a87a23c6e0e891cf8f3075089",
+      "size": 4798213264
+    },
+    {
+      "magic": "9FPR",
+      "path": "script.rpf",
+      "sample_sha256": "2839bc293deee92612fd0660180800a0e5e9f4adb693e415692d62f51842df46",
+      "size": 4358960
+    },
+    {
+      "magic": "9FPR",
+      "path": "shaders.rpf",
+      "sample_sha256": "757ff5de77e1aeca7296765b282cfae8a2eacdef07be49d47cbea88496a50537",
+      "size": 411695600
+    },
+    {
+      "magic": "9FPR",
+      "path": "textures.rpf",
+      "sample_sha256": "c62bd243da0928c616cdb3e39dbfef6393740ccc1cd08ca4c063e1fe1f04ce89",
+      "size": 192585024
+    }
+  ],
+  "schema": 1
+}

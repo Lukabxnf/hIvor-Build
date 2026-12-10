@@ -1,0 +1,3073 @@
+{
+  "schema": 1,
+  "original_sha256": "e95020b2fa4a721db3df59fdecf75621730ac559d8835252f6c3b658d5a08993",
+  "original_file_bytes": 120181760,
+  "system": [
+    {
+      "dll": "api-ms-win-core-processthreads-l1-1-2.dll",
+      "required_symbols": 1,
+      "system_load": true,
+      "resolved_symbols": 1,
+      "unresolved_symbols_if_loaded": [],
+      "desktop_api_candidates": [],
+      "abi_verified": false
+    },
+    {
+      "dll": "api-ms-win-core-processthreads-l1-1-0.dll",
+      "required_symbols": 12,
+      "system_load": true,
+      "resolved_symbols": 12,
+      "unresolved_symbols_if_loaded": [],
+      "desktop_api_candidates": [],
+      "abi_verified": false
+    },
+    {
+      "dll": "api-ms-win-core-libraryloader-l1-2-0.dll",
+      "required_symbols": 8,
+      "system_load": true,
+      "resolved_symbols": 8,
+      "unresolved_symbols_if_loaded": [],
+      "desktop_api_candidates": [],
+      "abi_verified": false
+    },
+    {
+      "dll": "api-ms-win-core-profile-l1-1-0.dll",
+      "required_symbols": 2,
+      "system_load": true,
+      "resolved_symbols": 2,
+      "unresolved_symbols_if_loaded": [],
+      "desktop_api_candidates": [],
+      "abi_verified": false
+    },
+    {
+      "dll": "MSVCP140.dll",
+      "required_symbols": 113,
+      "system_load": true,
+      "resolved_symbols": 113,
+      "unresolved_symbols_if_loaded": [],
+      "desktop_api_candidates": [],
+      "abi_verified": false
+    },
+    {
+      "dll": "api-ms-win-core-file-l1-1-0.dll",
+      "required_symbols": 22,
+      "system_load": true,
+      "resolved_symbols": 22,
+      "unresolved_symbols_if_loaded": [],
+      "desktop_api_candidates": [],
+      "abi_verified": false
+    },
+    {
+      "dll": "api-ms-win-core-localization-l1-2-3.dll",
+      "required_symbols": 1,
+      "system_load": true,
+      "resolved_symbols": 1,
+      "unresolved_symbols_if_loaded": [],
+      "desktop_api_candidates": [],
+      "abi_verified": false
+    },
+    {
+      "dll": "api-ms-win-core-errorhandling-l1-1-0.dll",
+      "required_symbols": 3,
+      "system_load": true,
+      "resolved_symbols": 3,
+      "unresolved_symbols_if_loaded": [],
+      "desktop_api_candidates": [],
+      "abi_verified": false
+    },
+    {
+      "dll": "api-ms-win-core-handle-l1-1-0.dll",
+      "required_symbols": 1,
+      "system_load": true,
+      "resolved_symbols": 1,
+      "unresolved_symbols_if_loaded": [],
+      "desktop_api_candidates": [],
+      "abi_verified": false
+    },
+    {
+      "dll": "api-ms-win-core-processenvironment-l1-1-0.dll",
+      "required_symbols": 1,
+      "system_load": true,
+      "resolved_symbols": 1,
+      "unresolved_symbols_if_loaded": [],
+      "desktop_api_candidates": [],
+      "abi_verified": false
+    },
+    {
+      "dll": "xmem.dll",
+      "required_symbols": 12,
+      "system_load": false,
+      "resolved_symbols": 0,
+      "unresolved_symbols_if_loaded": [],
+      "desktop_api_candidates": [
+        "kernelbase.dll"
+      ],
+      "abi_verified": false
+    },
+    {
+      "dll": "api-ms-win-core-memory-l1-1-0.dll",
+      "required_symbols": 3,
+      "system_load": true,
+      "resolved_symbols": 3,
+      "unresolved_symbols_if_loaded": [],
+      "desktop_api_candidates": [],
+      "abi_verified": false
+    },
+    {
+      "dll": "api-ms-win-core-localization-l1-2-0.dll",
+      "required_symbols": 3,
+      "system_load": true,
+      "resolved_symbols": 3,
+      "unresolved_symbols_if_loaded": [],
+      "desktop_api_candidates": [],
+      "abi_verified": false
+    },
+    {
+      "dll": "api-ms-win-core-synch-l1-1-0.dll",
+      "required_symbols": 17,
+      "system_load": true,
+      "resolved_symbols": 17,
+      "unresolved_symbols_if_loaded": [],
+      "desktop_api_candidates": [],
+      "abi_verified": false
+    },
+    {
+      "dll": "api-ms-win-core-psm-appnotify-l1-1-0.dll",
+      "required_symbols": 2,
+      "system_load": true,
+      "resolved_symbols": 2,
+      "unresolved_symbols_if_loaded": [],
+      "desktop_api_candidates": [],
+      "abi_verified": false
+    },
+    {
+      "dll": "api-ms-win-core-psm-appnotify-l1-1-1.dll",
+      "required_symbols": 2,
+      "system_load": true,
+      "resolved_symbols": 2,
+      "unresolved_symbols_if_loaded": [],
+      "desktop_api_candidates": [],
+      "abi_verified": false
+    },
+    {
+      "dll": "api-ms-win-core-processthreads-l1-1-1.dll",
+      "required_symbols": 2,
+      "system_load": true,
+      "resolved_symbols": 2,
+      "unresolved_symbols_if_loaded": [],
+      "desktop_api_candidates": [],
+      "abi_verified": false
+    },
+    {
+      "dll": "api-ms-win-core-processtopology-l1-1-0.dll",
+      "required_symbols": 2,
+      "system_load": true,
+      "resolved_symbols": 2,
+      "unresolved_symbols_if_loaded": [],
+      "desktop_api_candidates": [],
+      "abi_verified": false
+    },
+    {
+      "dll": "api-ms-win-core-synch-l1-2-0.dll",
+      "required_symbols": 1,
+      "system_load": true,
+      "resolved_symbols": 1,
+      "unresolved_symbols_if_loaded": [],
+      "desktop_api_candidates": [],
+      "abi_verified": false
+    },
+    {
+      "dll": "api-ms-win-core-sysinfo-l1-1-0.dll",
+      "required_symbols": 6,
+      "system_load": true,
+      "resolved_symbols": 6,
+      "unresolved_symbols_if_loaded": [],
+      "desktop_api_candidates": [],
+      "abi_verified": false
+    },
+    {
+      "dll": "api-ms-win-core-debug-l1-1-0.dll",
+      "required_symbols": 2,
+      "system_load": true,
+      "resolved_symbols": 2,
+      "unresolved_symbols_if_loaded": [],
+      "desktop_api_candidates": [],
+      "abi_verified": false
+    },
+    {
+      "dll": "api-ms-win-core-windowserrorreporting-l1-1-0.dll",
+      "required_symbols": 1,
+      "system_load": true,
+      "resolved_symbols": 1,
+      "unresolved_symbols_if_loaded": [],
+      "desktop_api_candidates": [],
+      "abi_verified": false
+    },
+    {
+      "dll": "d3d12_xs.dll",
+      "required_symbols": 3,
+      "system_load": false,
+      "resolved_symbols": 0,
+      "unresolved_symbols_if_loaded": [],
+      "desktop_api_candidates": [
+        "d3d12.dll",
+        "dxgi.dll"
+      ],
+      "abi_verified": false
+    },
+    {
+      "dll": "ADVAPI32.dll",
+      "required_symbols": 3,
+      "system_load": true,
+      "resolved_symbols": 3,
+      "unresolved_symbols_if_loaded": [],
+      "desktop_api_candidates": [],
+      "abi_verified": false
+    },
+    {
+      "dll": "ext-ms-win-rtcore-ntuser-window-ansi-l1-1-0.dll",
+      "required_symbols": 3,
+      "system_load": true,
+      "resolved_symbols": 3,
+      "unresolved_symbols_if_loaded": [],
+      "desktop_api_candidates": [],
+      "abi_verified": false
+    },
+    {
+      "dll": "ext-ms-win-rtcore-ntuser-window-l1-1-0.dll",
+      "required_symbols": 1,
+      "system_load": true,
+      "resolved_symbols": 1,
+      "unresolved_symbols_if_loaded": [],
+      "desktop_api_candidates": [],
+      "abi_verified": false
+    },
+    {
+      "dll": "ext-ms-win-rtcore-ntuser-message-ansi-l1-1-0.dll",
+      "required_symbols": 2,
+      "system_load": true,
+      "resolved_symbols": 2,
+      "unresolved_symbols_if_loaded": [],
+      "desktop_api_candidates": [],
+      "abi_verified": false
+    },
+    {
+      "dll": "ext-ms-win-rtcore-ntuser-message-l1-1-0.dll",
+      "required_symbols": 1,
+      "system_load": true,
+      "resolved_symbols": 1,
+      "unresolved_symbols_if_loaded": [],
+      "desktop_api_candidates": [],
+      "abi_verified": false
+    },
+    {
+      "dll": "WS2_32.dll",
+      "required_symbols": 25,
+      "system_load": true,
+      "resolved_symbols": 25,
+      "unresolved_symbols_if_loaded": [],
+      "desktop_api_candidates": [],
+      "abi_verified": false
+    },
+    {
+      "dll": "api-ms-win-core-string-l1-1-0.dll",
+      "required_symbols": 2,
+      "system_load": true,
+      "resolved_symbols": 2,
+      "unresolved_symbols_if_loaded": [],
+      "desktop_api_candidates": [],
+      "abi_verified": false
+    },
+    {
+      "dll": "api-ms-win-core-file-l2-1-0.dll",
+      "required_symbols": 1,
+      "system_load": true,
+      "resolved_symbols": 1,
+      "unresolved_symbols_if_loaded": [],
+      "desktop_api_candidates": [],
+      "abi_verified": false
+    },
+    {
+      "dll": "api-ms-win-core-timezone-l1-1-0.dll",
+      "required_symbols": 2,
+      "system_load": true,
+      "resolved_symbols": 2,
+      "unresolved_symbols_if_loaded": [],
+      "desktop_api_candidates": [],
+      "abi_verified": false
+    },
+    {
+      "dll": "api-ms-win-core-sysinfo-l1-2-0.dll",
+      "required_symbols": 1,
+      "system_load": true,
+      "resolved_symbols": 1,
+      "unresolved_symbols_if_loaded": [],
+      "desktop_api_candidates": [],
+      "abi_verified": false
+    },
+    {
+      "dll": "api-ms-win-core-com-l1-1-0.dll",
+      "required_symbols": 7,
+      "system_load": true,
+      "resolved_symbols": 7,
+      "unresolved_symbols_if_loaded": [],
+      "desktop_api_candidates": [],
+      "abi_verified": false
+    },
+    {
+      "dll": "MFPlat.DLL",
+      "required_symbols": 6,
+      "system_load": true,
+      "resolved_symbols": 6,
+      "unresolved_symbols_if_loaded": [],
+      "desktop_api_candidates": [],
+      "abi_verified": false
+    },
+    {
+      "dll": "MFReadWrite.dll",
+      "required_symbols": 1,
+      "system_load": true,
+      "resolved_symbols": 1,
+      "unresolved_symbols_if_loaded": [],
+      "desktop_api_candidates": [],
+      "abi_verified": false
+    },
+    {
+      "dll": "WINHTTP.dll",
+      "required_symbols": 15,
+      "system_load": true,
+      "resolved_symbols": 15,
+      "unresolved_symbols_if_loaded": [],
+      "desktop_api_candidates": [],
+      "abi_verified": false
+    },
+    {
+      "dll": "api-ms-win-core-rtlsupport-l1-1-0.dll",
+      "required_symbols": 3,
+      "system_load": true,
+      "resolved_symbols": 3,
+      "unresolved_symbols_if_loaded": [],
+      "desktop_api_candidates": [],
+      "abi_verified": false
+    },
+    {
+      "dll": "api-ms-win-core-synch-l1-2-1.dll",
+      "required_symbols": 2,
+      "system_load": true,
+      "resolved_symbols": 2,
+      "unresolved_symbols_if_loaded": [],
+      "desktop_api_candidates": [],
+      "abi_verified": false
+    },
+    {
+      "dll": "api-ms-win-core-libraryloader-l1-2-1.dll",
+      "required_symbols": 1,
+      "system_load": true,
+      "resolved_symbols": 1,
+      "unresolved_symbols_if_loaded": [],
+      "desktop_api_candidates": [],
+      "abi_verified": false
+    },
+    {
+      "dll": "GameInput.dll",
+      "required_symbols": 1,
+      "system_load": true,
+      "resolved_symbols": 1,
+      "unresolved_symbols_if_loaded": [],
+      "desktop_api_candidates": [
+        "GameInput.dll"
+      ],
+      "abi_verified": false
+    },
+    {
+      "dll": "api-ms-win-core-string-obsolete-l1-1-0.dll",
+      "required_symbols": 1,
+      "system_load": true,
+      "resolved_symbols": 1,
+      "unresolved_symbols_if_loaded": [],
+      "desktop_api_candidates": [],
+      "abi_verified": false
+    },
+    {
+      "dll": "chad.dll",
+      "required_symbols": 5,
+      "system_load": false,
+      "resolved_symbols": 0,
+      "unresolved_symbols_if_loaded": [],
+      "desktop_api_candidates": [
+        "xaudio2_9.dll"
+      ],
+      "abi_verified": false
+    },
+    {
+      "dll": "xg_xs.dll",
+      "required_symbols": 2,
+      "system_load": false,
+      "resolved_symbols": 0,
+      "unresolved_symbols_if_loaded": [],
+      "desktop_api_candidates": [],
+      "abi_verified": false
+    },
+    {
+      "dll": "XboxBvhBuilder.dll",
+      "required_symbols": 7,
+      "system_load": false,
+      "resolved_symbols": 0,
+      "unresolved_symbols_if_loaded": [],
+      "desktop_api_candidates": [
+        "d3d12.dll"
+      ],
+      "abi_verified": false
+    },
+    {
+      "dll": "XCRDAPI.dll",
+      "required_symbols": 1,
+      "system_load": false,
+      "resolved_symbols": 0,
+      "unresolved_symbols_if_loaded": [],
+      "desktop_api_candidates": [
+        "dstorage.dll"
+      ],
+      "abi_verified": false
+    },
+    {
+      "dll": "amd_fidelityfx_loader_xbox.dll",
+      "required_symbols": 4,
+      "system_load": false,
+      "resolved_symbols": 0,
+      "unresolved_symbols_if_loaded": [],
+      "desktop_api_candidates": [],
+      "abi_verified": false
+    },
+    {
+      "dll": "libHttpClient.GDK.dll",
+      "required_symbols": 38,
+      "system_load": false,
+      "resolved_symbols": 0,
+      "unresolved_symbols_if_loaded": [],
+      "desktop_api_candidates": [
+        "libHttpClient.dll",
+        "libHttpClient.Windows.dll"
+      ],
+      "abi_verified": false
+    },
+    {
+      "dll": "api-ms-win-core-namedpipe-l1-1-0.dll",
+      "required_symbols": 2,
+      "system_load": true,
+      "resolved_symbols": 2,
+      "unresolved_symbols_if_loaded": [],
+      "desktop_api_candidates": [],
+      "abi_verified": false
+    },
+    {
+      "dll": "xapu.dll",
+      "required_symbols": 5,
+      "system_load": false,
+      "resolved_symbols": 0,
+      "unresolved_symbols_if_loaded": [],
+      "desktop_api_candidates": [
+        "xaudio2_9.dll"
+      ],
+      "abi_verified": false
+    },
+    {
+      "dll": "AcpHal.dll",
+      "required_symbols": 9,
+      "system_load": false,
+      "resolved_symbols": 0,
+      "unresolved_symbols_if_loaded": [],
+      "desktop_api_candidates": [],
+      "abi_verified": false
+    },
+    {
+      "dll": "Bink2Scarlett.dll",
+      "required_symbols": 23,
+      "system_load": false,
+      "resolved_symbols": 0,
+      "unresolved_symbols_if_loaded": [],
+      "desktop_api_candidates": [
+        "bink2w64.dll"
+      ],
+      "abi_verified": false
+    },
+    {
+      "dll": "api-ms-win-core-datetime-l1-1-1.dll",
+      "required_symbols": 2,
+      "system_load": true,
+      "resolved_symbols": 2,
+      "unresolved_symbols_if_loaded": [],
+      "desktop_api_candidates": [],
+      "abi_verified": false
+    },
+    {
+      "dll": "bcrypt.dll",
+      "required_symbols": 3,
+      "system_load": true,
+      "resolved_symbols": 3,
+      "unresolved_symbols_if_loaded": [],
+      "desktop_api_candidates": [],
+      "abi_verified": false
+    },
+    {
+      "dll": "api-ms-win-core-heap-l2-1-0.dll",
+      "required_symbols": 1,
+      "system_load": true,
+      "resolved_symbols": 1,
+      "unresolved_symbols_if_loaded": [],
+      "desktop_api_candidates": [],
+      "abi_verified": false
+    },
+    {
+      "dll": "api-ms-win-core-interlocked-l1-1-0.dll",
+      "required_symbols": 1,
+      "system_load": true,
+      "resolved_symbols": 1,
+      "unresolved_symbols_if_loaded": [],
+      "desktop_api_candidates": [],
+      "abi_verified": false
+    },
+    {
+      "dll": "VCRUNTIME140.dll",
+      "required_symbols": 23,
+      "system_load": true,
+      "resolved_symbols": 23,
+      "unresolved_symbols_if_loaded": [],
+      "desktop_api_candidates": [],
+      "abi_verified": false
+    },
+    {
+      "dll": "VCRUNTIME140_1.dll",
+      "required_symbols": 1,
+      "system_load": true,
+      "resolved_symbols": 1,
+      "unresolved_symbols_if_loaded": [],
+      "desktop_api_candidates": [],
+      "abi_verified": false
+    },
+    {
+      "dll": "api-ms-win-crt-stdio-l1-1-0.dll",
+      "required_symbols": 29,
+      "system_load": true,
+      "resolved_symbols": 29,
+      "unresolved_symbols_if_loaded": [],
+      "desktop_api_candidates": [],
+      "abi_verified": false
+    },
+    {
+      "dll": "api-ms-win-crt-runtime-l1-1-0.dll",
+      "required_symbols": 25,
+      "system_load": true,
+      "resolved_symbols": 25,
+      "unresolved_symbols_if_loaded": [],
+      "desktop_api_candidates": [],
+      "abi_verified": false
+    },
+    {
+      "dll": "api-ms-win-crt-locale-l1-1-0.dll",
+      "required_symbols": 2,
+      "system_load": true,
+      "resolved_symbols": 2,
+      "unresolved_symbols_if_loaded": [],
+      "desktop_api_candidates": [],
+      "abi_verified": false
+    },
+    {
+      "dll": "api-ms-win-crt-time-l1-1-0.dll",
+      "required_symbols": 9,
+      "system_load": true,
+      "resolved_symbols": 9,
+      "unresolved_symbols_if_loaded": [],
+      "desktop_api_candidates": [],
+      "abi_verified": false
+    },
+    {
+      "dll": "api-ms-win-crt-math-l1-1-0.dll",
+      "required_symbols": 41,
+      "system_load": true,
+      "resolved_symbols": 41,
+      "unresolved_symbols_if_loaded": [],
+      "desktop_api_candidates": [],
+      "abi_verified": false
+    },
+    {
+      "dll": "api-ms-win-crt-convert-l1-1-0.dll",
+      "required_symbols": 12,
+      "system_load": true,
+      "resolved_symbols": 12,
+      "unresolved_symbols_if_loaded": [],
+      "desktop_api_candidates": [],
+      "abi_verified": false
+    },
+    {
+      "dll": "api-ms-win-crt-filesystem-l1-1-0.dll",
+      "required_symbols": 4,
+      "system_load": true,
+      "resolved_symbols": 4,
+      "unresolved_symbols_if_loaded": [],
+      "desktop_api_candidates": [],
+      "abi_verified": false
+    },
+    {
+      "dll": "api-ms-win-crt-string-l1-1-0.dll",
+      "required_symbols": 31,
+      "system_load": true,
+      "resolved_symbols": 31,
+      "unresolved_symbols_if_loaded": [],
+      "desktop_api_candidates": [],
+      "abi_verified": false
+    },
+    {
+      "dll": "api-ms-win-crt-utility-l1-1-0.dll",
+      "required_symbols": 4,
+      "system_load": true,
+      "resolved_symbols": 4,
+      "unresolved_symbols_if_loaded": [],
+      "desktop_api_candidates": [],
+      "abi_verified": false
+    },
+    {
+      "dll": "api-ms-win-crt-heap-l1-1-0.dll",
+      "required_symbols": 5,
+      "system_load": true,
+      "resolved_symbols": 5,
+      "unresolved_symbols_if_loaded": [],
+      "desktop_api_candidates": [],
+      "abi_verified": false
+    }
+  ],
+  "local_candidate_exports": [
+    {
+      "imported_dll": "XCRDAPI.dll",
+      "candidate": "dstorage.dll",
+      "candidate_sha256": "7f8d110fff4aaba15ba50135daf0584faa098942dc24f5853abfc66bd617e19d",
+      "candidate_machine": "0x8664",
+      "previous_port_dependencies": [],
+      "excluded_from_independent_runtime": false,
+      "required_named_symbols": 1,
+      "matched_named_symbols": [
+        "DStorageGetFactory"
+      ],
+      "missing_named_symbols": [],
+      "ordinal_symbols_not_checked": [],
+      "abi_verified": false,
+      "provenance_verified": false
+    },
+    {
+      "imported_dll": "libHttpClient.GDK.dll",
+      "candidate": "libHttpClient.dll",
+      "candidate_sha256": "8e3e45b57fecc1dfbbffbfc0060fc6e6a0e98631c7dc9282d8d07f1448b9ecda",
+      "candidate_machine": "0x8664",
+      "previous_port_dependencies": [],
+      "excluded_from_independent_runtime": false,
+      "required_named_symbols": 38,
+      "matched_named_symbols": [
+        "HCCleanupAsync",
+        "HCHttpCallCloseHandle",
+        "HCHttpCallCreate",
+        "HCHttpCallDuplicateHandle",
+        "HCHttpCallGetRequestUrl",
+        "HCHttpCallPerformAsync",
+        "HCHttpCallRequestGetHeaderAtIndex",
+        "HCHttpCallRequestGetNumHeaders",
+        "HCHttpCallRequestGetRequestBodyBytes",
+        "HCHttpCallRequestGetRetryAllowed",
+        "HCHttpCallRequestGetRetryCacheId",
+        "HCHttpCallRequestGetRetryDelay",
+        "HCHttpCallRequestGetTimeout",
+        "HCHttpCallRequestGetTimeoutWindow",
+        "HCHttpCallRequestGetUrl",
+        "HCHttpCallRequestSetHeader",
+        "HCHttpCallRequestSetRequestBodyBytes",
+        "HCHttpCallRequestSetRequestBodyString",
+        "HCHttpCallRequestSetRetryAllowed",
+        "HCHttpCallRequestSetRetryCacheId",
+        "HCHttpCallRequestSetRetryDelay",
+        "HCHttpCallRequestSetTimeout",
+        "HCHttpCallRequestSetTimeoutWindow",
+        "HCHttpCallRequestSetUrl",
+        "HCHttpCallResponseGetHeader",
+        "HCHttpCallResponseGetHeaderAtIndex",
+        "HCHttpCallResponseGetNetworkErrorCode",
+        "HCHttpCallResponseGetNumHeaders",
+        "HCHttpCallResponseGetPlatformNetworkErrorMessage",
+        "HCHttpCallResponseGetResponseBodyBytes",
+        "HCHttpCallResponseGetResponseBodyBytesSize",
+        "HCHttpCallResponseGetResponseString",
+        "HCHttpCallResponseGetStatusCode",
+        "HCHttpCallSetTracing",
+        "HCInitialize",
+        "HCSettingsGetTraceLevel",
+        "HCTraceImplMessage",
+        "HCTraceSetEtwEnabled"
+      ],
+      "missing_named_symbols": [],
+      "ordinal_symbols_not_checked": [],
+      "abi_verified": false,
+      "provenance_verified": false
+    },
+    {
+      "imported_dll": "libHttpClient.GDK.dll",
+      "candidate": "libHttpClient.Windows.dll",
+      "candidate_sha256": "42071b20148a279edb81d12a06d0ce9c92f959712a0065993093d2bc6747a539",
+      "candidate_machine": "0x8664",
+      "previous_port_dependencies": [
+        {
+          "dll": "gta6_runtime.dll",
+          "imported_symbols": 14
+        }
+      ],
+      "excluded_from_independent_runtime": true,
+      "required_named_symbols": 38,
+      "matched_named_symbols": [
+        "HCCleanupAsync",
+        "HCHttpCallCloseHandle",
+        "HCHttpCallCreate",
+        "HCHttpCallDuplicateHandle",
+        "HCHttpCallGetRequestUrl",
+        "HCHttpCallPerformAsync",
+        "HCHttpCallRequestGetHeaderAtIndex",
+        "HCHttpCallRequestGetNumHeaders",
+        "HCHttpCallRequestGetRequestBodyBytes",
+        "HCHttpCallRequestGetRetryAllowed",
+        "HCHttpCallRequestGetRetryCacheId",
+        "HCHttpCallRequestGetRetryDelay",
+        "HCHttpCallRequestGetTimeout",
+        "HCHttpCallRequestGetTimeoutWindow",
+        "HCHttpCallRequestGetUrl",
+        "HCHttpCallRequestSetHeader",
+        "HCHttpCallRequestSetRequestBodyBytes",
+        "HCHttpCallRequestSetRequestBodyString",
+        "HCHttpCallRequestSetRetryAllowed",
+        "HCHttpCallRequestSetRetryCacheId",
+        "HCHttpCallRequestSetRetryDelay",
+        "HCHttpCallRequestSetTimeout",
+        "HCHttpCallRequestSetTimeoutWindow",
+        "HCHttpCallRequestSetUrl",
+        "HCHttpCallResponseGetHeader",
+        "HCHttpCallResponseGetHeaderAtIndex",
+        "HCHttpCallResponseGetNetworkErrorCode",
+        "HCHttpCallResponseGetNumHeaders",
+        "HCHttpCallResponseGetPlatformNetworkErrorMessage",
+        "HCHttpCallResponseGetResponseBodyBytes",
+        "HCHttpCallResponseGetResponseBodyBytesSize",
+        "HCHttpCallResponseGetResponseString",
+        "HCHttpCallResponseGetStatusCode",
+        "HCHttpCallSetTracing",
+        "HCInitialize",
+        "HCSettingsGetTraceLevel",
+        "HCTraceImplMessage",
+        "HCTraceSetEtwEnabled"
+      ],
+      "missing_named_symbols": [],
+      "ordinal_symbols_not_checked": [],
+      "abi_verified": false,
+      "provenance_verified": false
+    },
+    {
+      "imported_dll": "Bink2Scarlett.dll",
+      "candidate": "bink2w64.dll",
+      "candidate_sha256": "2a62430108387a1f995d0d805318fbce61110962c3053f4c6937895de35e7e3f",
+      "candidate_machine": "0x8664",
+      "previous_port_dependencies": [
+        {
+          "dll": "gta6_runtime.dll",
+          "imported_symbols": 2
+        },
+        {
+          "dll": "gta6_runtime.dll",
+          "imported_symbols": 1
+        },
+        {
+          "dll": "gta6_runtime.dll",
+          "imported_symbols": 1
+        },
+        {
+          "dll": "gta6_runtime.dll",
+          "imported_symbols": 1
+        },
+        {
+          "dll": "gta6_runtime.dll",
+          "imported_symbols": 1
+        },
+        {
+          "dll": "gta6_runtime.dll",
+          "imported_symbols": 1
+        },
+        {
+          "dll": "gta6_runtime.dll",
+          "imported_symbols": 1
+        }
+      ],
+      "excluded_from_independent_runtime": true,
+      "required_named_symbols": 23,
+      "matched_named_symbols": [
+        "BinkClose",
+        "BinkDoFrame",
+        "BinkDoFrameAsyncMulti",
+        "BinkDoFrameAsyncWait",
+        "BinkFreeGlobals",
+        "BinkGetFrameBuffersInfo",
+        "BinkGetKeyFrame",
+        "BinkGetPlatformInfo",
+        "BinkGoto",
+        "BinkNextFrame",
+        "BinkOpenWithOptions",
+        "BinkPause",
+        "BinkRegisterFrameBuffers",
+        "BinkRequestStopAsyncThreadsMulti",
+        "BinkSetMemory",
+        "BinkSetOSFileCallbacks",
+        "BinkSetSoundSystem",
+        "BinkSetVolume",
+        "BinkSetWillLoop",
+        "BinkShouldSkip",
+        "BinkStartAsyncThread",
+        "BinkWait",
+        "BinkWaitStopAsyncThreadsMulti"
+      ],
+      "missing_named_symbols": [],
+      "ordinal_symbols_not_checked": [],
+      "abi_verified": false,
+      "provenance_verified": false
+    }
+  ],
+  "local_installation": [
+    {
+      "path": "anim.rpf",
+      "bytes": 4407626384,
+      "kind": "local-game-data",
+      "header_signature": "39465052",
+      "observed_header_matches": true
+    },
+    {
+      "path": "appdata0.rpf",
+      "bytes": 8880,
+      "kind": "local-game-data",
+      "header_signature": "39465052",
+      "observed_header_matches": true
+    },
+    {
+      "path": "audio.rpf",
+      "bytes": 28543454672,
+      "kind": "local-game-data",
+      "header_signature": "39465052",
+      "observed_header_matches": true
+    },
+    {
+      "path": "bink2w64.dll",
+      "bytes": 259072,
+      "kind": "previous-port-excluded"
+    },
+    {
+      "path": "common.rpf",
+      "bytes": 6642192,
+      "kind": "local-game-data",
+      "header_signature": "39465052",
+      "observed_header_matches": true
+    },
+    {
+      "path": "controls.ini",
+      "bytes": 97,
+      "kind": "previous-port-config-review"
+    },
+    {
+      "path": "D3D12/D3D12Core.dll",
+      "bytes": 4874024,
+      "kind": "local-library-candidate"
+    },
+    {
+      "path": "D3D12/d3d12SDKLayers.dll",
+      "bytes": 5832504,
+      "kind": "local-library-candidate"
+    },
+    {
+      "path": "data.rpf",
+      "bytes": 481544304,
+      "kind": "local-game-data",
+      "header_signature": "39465052",
+      "observed_header_matches": true
+    },
+    {
+      "path": "data/ttdb/graphics/ttdb_graphics.ttpf",
+      "bytes": 34411776,
+      "kind": "local-game-data",
+      "header_signature": "52445335",
+      "observed_header_matches": true
+    },
+    {
+      "path": "data/ttdb/interiors/ttdb_interiors_0_3.ttpf",
+      "bytes": 883202048,
+      "kind": "local-game-data",
+      "header_signature": "52445335",
+      "observed_header_matches": true
+    },
+    {
+      "path": "data/ttdb/interiors/ttdb_interiors_1_3.ttpf",
+      "bytes": 898113536,
+      "kind": "local-game-data",
+      "header_signature": "52445335",
+      "observed_header_matches": true
+    },
+    {
+      "path": "data/ttdb/interiors/ttdb_interiors_2_3.ttpf",
+      "bytes": 881431552,
+      "kind": "local-game-data",
+      "header_signature": "52445335",
+      "observed_header_matches": true
+    },
+    {
+      "path": "data/ttdb/interiors/ttdb_interiors_3_3.ttpf",
+      "bytes": 900875008,
+      "kind": "local-game-data",
+      "header_signature": "52445335",
+      "observed_header_matches": true
+    },
+    {
+      "path": "data/ttdb/lighting/lighting.ttpf",
+      "bytes": 151531776,
+      "kind": "local-game-data",
+      "header_signature": "52445335",
+      "observed_header_matches": true
+    },
+    {
+      "path": "data/ttdb/maps/ttdb_maps_0_7.ttpf",
+      "bytes": 1765679616,
+      "kind": "local-game-data",
+      "header_signature": "52445335",
+      "observed_header_matches": true
+    },
+    {
+      "path": "data/ttdb/maps/ttdb_maps_1_7.ttpf",
+      "bytes": 1746187776,
+      "kind": "local-game-data",
+      "header_signature": "52445335",
+      "observed_header_matches": true
+    },
+    {
+      "path": "data/ttdb/maps/ttdb_maps_2_7.ttpf",
+      "bytes": 1818806528,
+      "kind": "local-game-data",
+      "header_signature": "52445335",
+      "observed_header_matches": true
+    },
+    {
+      "path": "data/ttdb/maps/ttdb_maps_3_7.ttpf",
+      "bytes": 1787349760,
+      "kind": "local-game-data",
+      "header_signature": "52445335",
+      "observed_header_matches": true
+    },
+    {
+      "path": "data/ttdb/maps/ttdb_maps_4_7.ttpf",
+      "bytes": 1791670784,
+      "kind": "local-game-data",
+      "header_signature": "52445335",
+      "observed_header_matches": true
+    },
+    {
+      "path": "data/ttdb/maps/ttdb_maps_5_7.ttpf",
+      "bytes": 1840029440,
+      "kind": "local-game-data",
+      "header_signature": "52445335",
+      "observed_header_matches": true
+    },
+    {
+      "path": "data/ttdb/maps/ttdb_maps_6_7.ttpf",
+      "bytes": 1745923072,
+      "kind": "local-game-data",
+      "header_signature": "52445335",
+      "observed_header_matches": true
+    },
+    {
+      "path": "data/ttdb/maps/ttdb_maps_7_7.ttpf",
+      "bytes": 1755748608,
+      "kind": "local-game-data",
+      "header_signature": "52445335",
+      "observed_header_matches": true
+    },
+    {
+      "path": "data/ttdb/peds/decorations_0_3.ttpf",
+      "bytes": 494316032,
+      "kind": "local-game-data",
+      "header_signature": "52445335",
+      "observed_header_matches": true
+    },
+    {
+      "path": "data/ttdb/peds/decorations_1_3.ttpf",
+      "bytes": 510001152,
+      "kind": "local-game-data",
+      "header_signature": "52445335",
+      "observed_header_matches": true
+    },
+    {
+      "path": "data/ttdb/peds/decorations_2_3.ttpf",
+      "bytes": 491507456,
+      "kind": "local-game-data",
+      "header_signature": "52445335",
+      "observed_header_matches": true
+    },
+    {
+      "path": "data/ttdb/peds/decorations_3_3.ttpf",
+      "bytes": 497391360,
+      "kind": "local-game-data",
+      "header_signature": "52445335",
+      "observed_header_matches": true
+    },
+    {
+      "path": "data/ttdb/peds/peds_loose.ttpf",
+      "bytes": 135676160,
+      "kind": "local-game-data",
+      "header_signature": "52445335",
+      "observed_header_matches": true
+    },
+    {
+      "path": "data/ttdb/peds/ttdb_peds_0_3.ttpf",
+      "bytes": 953116416,
+      "kind": "local-game-data",
+      "header_signature": "52445335",
+      "observed_header_matches": true
+    },
+    {
+      "path": "data/ttdb/peds/ttdb_peds_1_3.ttpf",
+      "bytes": 965556736,
+      "kind": "local-game-data",
+      "header_signature": "52445335",
+      "observed_header_matches": true
+    },
+    {
+      "path": "data/ttdb/peds/ttdb_peds_2_3.ttpf",
+      "bytes": 937699072,
+      "kind": "local-game-data",
+      "header_signature": "52445335",
+      "observed_header_matches": true
+    },
+    {
+      "path": "data/ttdb/peds/ttdb_peds_3_3.ttpf",
+      "bytes": 957291520,
+      "kind": "local-game-data",
+      "header_signature": "52445335",
+      "observed_header_matches": true
+    },
+    {
+      "path": "data/ttdb/props/octa_imposters.ttpf",
+      "bytes": 983620352,
+      "kind": "local-game-data",
+      "header_signature": "52445335",
+      "observed_header_matches": true
+    },
+    {
+      "path": "data/ttdb/props/ttdb_props_0_3.ttpf",
+      "bytes": 1304458240,
+      "kind": "local-game-data",
+      "header_signature": "52445335",
+      "observed_header_matches": true
+    },
+    {
+      "path": "data/ttdb/props/ttdb_props_1_3.ttpf",
+      "bytes": 1256908800,
+      "kind": "local-game-data",
+      "header_signature": "52445335",
+      "observed_header_matches": true
+    },
+    {
+      "path": "data/ttdb/props/ttdb_props_2_3.ttpf",
+      "bytes": 1239990784,
+      "kind": "local-game-data",
+      "header_signature": "52445335",
+      "observed_header_matches": true
+    },
+    {
+      "path": "data/ttdb/props/ttdb_props_3_3.ttpf",
+      "bytes": 1328911616,
+      "kind": "local-game-data",
+      "header_signature": "52445335",
+      "observed_header_matches": true
+    },
+    {
+      "path": "data/ttdb/terrain/ttdb_terrain_0_7.ttpf",
+      "bytes": 2775084288,
+      "kind": "local-game-data",
+      "header_signature": "52445335",
+      "observed_header_matches": true
+    },
+    {
+      "path": "data/ttdb/terrain/ttdb_terrain_1_7.ttpf",
+      "bytes": 2739444480,
+      "kind": "local-game-data",
+      "header_signature": "52445335",
+      "observed_header_matches": true
+    },
+    {
+      "path": "data/ttdb/terrain/ttdb_terrain_2_7.ttpf",
+      "bytes": 2780145920,
+      "kind": "local-game-data",
+      "header_signature": "52445335",
+      "observed_header_matches": true
+    },
+    {
+      "path": "data/ttdb/terrain/ttdb_terrain_3_7.ttpf",
+      "bytes": 2718679808,
+      "kind": "local-game-data",
+      "header_signature": "52445335",
+      "observed_header_matches": true
+    },
+    {
+      "path": "data/ttdb/terrain/ttdb_terrain_4_7.ttpf",
+      "bytes": 2741339648,
+      "kind": "local-game-data",
+      "header_signature": "52445335",
+      "observed_header_matches": true
+    },
+    {
+      "path": "data/ttdb/terrain/ttdb_terrain_5_7.ttpf",
+      "bytes": 2674379008,
+      "kind": "local-game-data",
+      "header_signature": "52445335",
+      "observed_header_matches": true
+    },
+    {
+      "path": "data/ttdb/terrain/ttdb_terrain_6_7.ttpf",
+      "bytes": 2688808960,
+      "kind": "local-game-data",
+      "header_signature": "52445335",
+      "observed_header_matches": true
+    },
+    {
+      "path": "data/ttdb/terrain/ttdb_terrain_7_7.ttpf",
+      "bytes": 2828296704,
+      "kind": "local-game-data",
+      "header_signature": "52445335",
+      "observed_header_matches": true
+    },
+    {
+      "path": "data/ttdb/terrain/ttdb_terrain_image_based_0_1.ttpf",
+      "bytes": 1946070528,
+      "kind": "local-game-data",
+      "header_signature": "52445335",
+      "observed_header_matches": true
+    },
+    {
+      "path": "data/ttdb/terrain/ttdb_terrain_image_based_1_1.ttpf",
+      "bytes": 1890978048,
+      "kind": "local-game-data",
+      "header_signature": "52445335",
+      "observed_header_matches": true
+    },
+    {
+      "path": "data/ttdb/ui/platform.ttpf",
+      "bytes": 222976,
+      "kind": "local-game-data",
+      "header_signature": "52445335",
+      "observed_header_matches": true
+    },
+    {
+      "path": "data/ttdb/ui/ttdb_ui.ttpf",
+      "bytes": 845115648,
+      "kind": "local-game-data",
+      "header_signature": "52445335",
+      "observed_header_matches": true
+    },
+    {
+      "path": "data/ttdb/vehicles/ttdb_vehicles.ttpf",
+      "bytes": 195418624,
+      "kind": "local-game-data",
+      "header_signature": "52445335",
+      "observed_header_matches": true
+    },
+    {
+      "path": "data/ttdb/vehicles/ttdb_vehicles_loose_0_1.ttpf",
+      "bytes": 838474496,
+      "kind": "local-game-data",
+      "header_signature": "52445335",
+      "observed_header_matches": true
+    },
+    {
+      "path": "data/ttdb/vehicles/ttdb_vehicles_loose_1_1.ttpf",
+      "bytes": 890206208,
+      "kind": "local-game-data",
+      "header_signature": "52445335",
+      "observed_header_matches": true
+    },
+    {
+      "path": "data/ttdb/vfx/ttdb_vfx.ttpf",
+      "bytes": 238897664,
+      "kind": "local-game-data",
+      "header_signature": "52445335",
+      "observed_header_matches": true
+    },
+    {
+      "path": "data/ttdb/weapons/ttdb_weapons.ttpf",
+      "bytes": 1421518080,
+      "kind": "local-game-data",
+      "header_signature": "52445335",
+      "observed_header_matches": true
+    },
+    {
+      "path": "data/ttdb/weapons/weapon_liveries.ttpf",
+      "bytes": 739758848,
+      "kind": "local-game-data",
+      "header_signature": "52445335",
+      "observed_header_matches": true
+    },
+    {
+      "path": "dstorage.dll",
+      "bytes": 207128,
+      "kind": "local-library-candidate"
+    },
+    {
+      "path": "dstoragecore.dll",
+      "bytes": 2842952,
+      "kind": "local-library-candidate"
+    },
+    {
+      "path": "dxcompiler.dll",
+      "bytes": 22462304,
+      "kind": "local-library-candidate"
+    },
+    {
+      "path": "dxil.dll",
+      "bytes": 2070824,
+      "kind": "local-library-candidate"
+    },
+    {
+      "path": "game_scarlett_master.exe",
+      "bytes": 120181760,
+      "kind": "local-original-reference"
+    },
+    {
+      "path": "gta-vi-native.exe",
+      "bytes": 508928,
+      "kind": "local-project-build"
+    },
+    {
+      "path": "gta6_runtime.dll",
+      "bytes": 16756224,
+      "kind": "previous-port-excluded"
+    },
+    {
+      "path": "levels.rpf",
+      "bytes": 76155065056,
+      "kind": "local-game-data",
+      "header_signature": "39465052",
+      "observed_header_matches": true
+    },
+    {
+      "path": "libHttpClient.dll",
+      "bytes": 382464,
+      "kind": "local-library-candidate"
+    },
+    {
+      "path": "libHttpClient.Windows.dll",
+      "bytes": 495616,
+      "kind": "previous-port-excluded"
+    },
+    {
+      "path": "movies.rpf",
+      "bytes": 8832481776,
+      "kind": "local-game-data",
+      "header_signature": "39465052",
+      "observed_header_matches": true
+    },
+    {
+      "path": "navmeshes.rpf",
+      "bytes": 6707512496,
+      "kind": "local-game-data",
+      "header_signature": "39465052",
+      "observed_header_matches": true
+    },
+    {
+      "path": "options.ini",
+      "bytes": 287,
+      "kind": "previous-port-config-review"
+    },
+    {
+      "path": "pack/core_bvh4/core_bvh4.rpf",
+      "bytes": 8297921520,
+      "kind": "local-game-data",
+      "header_signature": "39465052",
+      "observed_header_matches": true
+    },
+    {
+      "path": "pack/core_licenses/core_licenses_data.rpf",
+      "bytes": 13536,
+      "kind": "local-game-data",
+      "header_signature": "39465052",
+      "observed_header_matches": true
+    },
+    {
+      "path": "pack/core_restofworld/core_restofworld.rpf",
+      "bytes": 1295760752,
+      "kind": "local-game-data",
+      "header_signature": "39465052",
+      "observed_header_matches": true
+    },
+    {
+      "path": "pack/core_restofworld/data/ttdb/peds/ttdb_peds.ttpf",
+      "bytes": 24529408,
+      "kind": "local-game-data",
+      "header_signature": "52445335",
+      "observed_header_matches": true
+    },
+    {
+      "path": "pack/core_restofworld/data/ttdb/props/ttdb_props.ttpf",
+      "bytes": 35286784,
+      "kind": "local-game-data",
+      "header_signature": "52445335",
+      "observed_header_matches": true
+    },
+    {
+      "path": "pack/core_restofworld/data/ttdb/textures_loose.ttpf",
+      "bytes": 21081856,
+      "kind": "local-game-data",
+      "header_signature": "52445335",
+      "observed_header_matches": true
+    },
+    {
+      "path": "pack/core_restofworld/data/ttdb/ui/ttdb_ui.ttpf",
+      "bytes": 4729600,
+      "kind": "local-game-data",
+      "header_signature": "52445335",
+      "observed_header_matches": true
+    },
+    {
+      "path": "pack/core_restofworld/data/ttdb/vfx/ttdb_vfx.ttpf",
+      "bytes": 3129600,
+      "kind": "local-game-data",
+      "header_signature": "52445335",
+      "observed_header_matches": true
+    },
+    {
+      "path": "pack/core_restofworld001/core_restofworld001.rpf",
+      "bytes": 791984,
+      "kind": "local-game-data",
+      "header_signature": "39465052",
+      "observed_header_matches": true
+    },
+    {
+      "path": "pack/core_restofworld001/data/ttdb/ui/ttdb_ui.ttpf",
+      "bytes": 38656,
+      "kind": "local-game-data",
+      "header_signature": "52445335",
+      "observed_header_matches": true
+    },
+    {
+      "path": "pack/shared_minigame000/data/ttdb/maps/ttdb_maps.ttpf",
+      "bytes": 193522176,
+      "kind": "local-game-data",
+      "header_signature": "52445335",
+      "observed_header_matches": true
+    },
+    {
+      "path": "pack/shared_minigame000/data/ttdb/terrain/ttdb_terrain_image_based.ttpf",
+      "bytes": 1427712,
+      "kind": "local-game-data",
+      "header_signature": "52445335",
+      "observed_header_matches": true
+    },
+    {
+      "path": "pack/shared_minigame000/shared_minigame000.rpf",
+      "bytes": 810581008,
+      "kind": "local-game-data",
+      "header_signature": "39465052",
+      "observed_header_matches": true
+    },
+    {
+      "path": "pack/shared_minigame000_bvh4/shared_minigame000_bvh4.rpf",
+      "bytes": 61987040,
+      "kind": "local-game-data",
+      "header_signature": "39465052",
+      "observed_header_matches": true
+    },
+    {
+      "path": "pack/story000/data/ttdb/maps/ttdb_maps.ttpf",
+      "bytes": 697378560,
+      "kind": "local-game-data",
+      "header_signature": "52445335",
+      "observed_header_matches": true
+    },
+    {
+      "path": "pack/story000/data/ttdb/terrain/ttdb_terrain_image_based.ttpf",
+      "bytes": 222333440,
+      "kind": "local-game-data",
+      "header_signature": "52445335",
+      "observed_header_matches": true
+    },
+    {
+      "path": "pack/story000/data/ttdb/vfx/ttdb_vfx.ttpf",
+      "bytes": 3357184,
+      "kind": "local-game-data",
+      "header_signature": "52445335",
+      "observed_header_matches": true
+    },
+    {
+      "path": "pack/story000/story000.rpf",
+      "bytes": 20022508672,
+      "kind": "local-game-data",
+      "header_signature": "39465052",
+      "observed_header_matches": true
+    },
+    {
+      "path": "pack/story000/story000_script.rpf",
+      "bytes": 78023728,
+      "kind": "local-game-data",
+      "header_signature": "39465052",
+      "observed_header_matches": true
+    },
+    {
+      "path": "pack/story000_bvh4/story000_bvh4.rpf",
+      "bytes": 5632,
+      "kind": "local-game-data",
+      "header_signature": "39465052",
+      "observed_header_matches": true
+    },
+    {
+      "path": "pack/story000_restofworld/story000_restofworld.rpf",
+      "bytes": 198354992,
+      "kind": "local-game-data",
+      "header_signature": "39465052",
+      "observed_header_matches": true
+    },
+    {
+      "path": "packs.rpf",
+      "bytes": 4798213264,
+      "kind": "local-game-data",
+      "header_signature": "39465052",
+      "observed_header_matches": true
+    },
+    {
+      "path": "script.rpf",
+      "bytes": 4358960,
+      "kind": "local-game-data",
+      "header_signature": "39465052",
+      "observed_header_matches": true
+    },
+    {
+      "path": "SDL3.dll",
+      "bytes": 2876416,
+      "kind": "local-library-candidate"
+    },
+    {
+      "path": "shader-replace/002e93a6cc2aa355.compute.dxil",
+      "bytes": 60660,
+      "kind": "previous-port-excluded"
+    },
+    {
+      "path": "shader-replace/002e93a6cc2aa355.compute.interface",
+      "bytes": 795,
+      "kind": "previous-port-excluded"
+    },
+    {
+      "path": "shader-replace/002e93a6cc2aa355.compute.views",
+      "bytes": 488,
+      "kind": "previous-port-excluded"
+    },
+    {
+      "path": "shader-replace/02737aba304c298a.compute.dxil",
+      "bytes": 6696,
+      "kind": "previous-port-excluded"
+    },
+    {
+      "path": "shader-replace/02737aba304c298a.compute.views",
+      "bytes": 291,
+      "kind": "previous-port-excluded"
+    },
+    {
+      "path": "shader-replace/07c93bfb77fecebb.compute.dxil",
+      "bytes": 53752,
+      "kind": "previous-port-excluded"
+    },
+    {
+      "path": "shader-replace/07c93bfb77fecebb.compute.interface",
+      "bytes": 795,
+      "kind": "previous-port-excluded"
+    },
+    {
+      "path": "shader-replace/07c93bfb77fecebb.compute.views",
+      "bytes": 488,
+      "kind": "previous-port-excluded"
+    },
+    {
+      "path": "shader-replace/07fb4c723c4241ed.compute.dxil",
+      "bytes": 4976,
+      "kind": "previous-port-excluded"
+    },
+    {
+      "path": "shader-replace/0873f80dd84a3c5c.compute.dxil",
+      "bytes": 11208,
+      "kind": "previous-port-excluded"
+    },
+    {
+      "path": "shader-replace/0873f80dd84a3c5c.compute.views",
+      "bytes": 101,
+      "kind": "previous-port-excluded"
+    },
+    {
+      "path": "shader-replace/08e50a381bf0a55d.compute.dxil",
+      "bytes": 51576,
+      "kind": "previous-port-excluded"
+    },
+    {
+      "path": "shader-replace/08e50a381bf0a55d.compute.views",
+      "bytes": 669,
+      "kind": "previous-port-excluded"
+    },
+    {
+      "path": "shader-replace/0e64f14fae060d04.compute.dxil",
+      "bytes": 74748,
+      "kind": "previous-port-excluded"
+    },
+    {
+      "path": "shader-replace/0e64f14fae060d04.compute.interface",
+      "bytes": 795,
+      "kind": "previous-port-excluded"
+    },
+    {
+      "path": "shader-replace/0e64f14fae060d04.compute.views",
+      "bytes": 488,
+      "kind": "previous-port-excluded"
+    },
+    {
+      "path": "shader-replace/0f9382de73901605.compute.dxil",
+      "bytes": 29940,
+      "kind": "previous-port-excluded"
+    },
+    {
+      "path": "shader-replace/0f9382de73901605.compute.views",
+      "bytes": 328,
+      "kind": "previous-port-excluded"
+    },
+    {
+      "path": "shader-replace/0fa0a1fcb90a8d21.compute.dxil",
+      "bytes": 52268,
+      "kind": "previous-port-excluded"
+    },
+    {
+      "path": "shader-replace/0fa0a1fcb90a8d21.compute.views",
+      "bytes": 669,
+      "kind": "previous-port-excluded"
+    },
+    {
+      "path": "shader-replace/1250dc0656b3c091.compute.dxil",
+      "bytes": 311160,
+      "kind": "previous-port-excluded"
+    },
+    {
+      "path": "shader-replace/1250dc0656b3c091.compute.views",
+      "bytes": 130,
+      "kind": "previous-port-excluded"
+    },
+    {
+      "path": "shader-replace/136986812880cead.compute.dxil",
+      "bytes": 27232,
+      "kind": "previous-port-excluded"
+    },
+    {
+      "path": "shader-replace/17829ac71aab4e8d.compute.dxil",
+      "bytes": 43432,
+      "kind": "previous-port-excluded"
+    },
+    {
+      "path": "shader-replace/17829ac71aab4e8d.compute.views",
+      "bytes": 542,
+      "kind": "previous-port-excluded"
+    },
+    {
+      "path": "shader-replace/191ecaed66eea3b1.compute.dxil",
+      "bytes": 173548,
+      "kind": "previous-port-excluded"
+    },
+    {
+      "path": "shader-replace/1f1fbd86759b3da2.compute.dxil",
+      "bytes": 12216,
+      "kind": "previous-port-excluded"
+    },
+    {
+      "path": "shader-replace/221925bf9ed4e06e.compute.dxil",
+      "bytes": 314660,
+      "kind": "previous-port-excluded"
+    },
+    {
+      "path": "shader-replace/221925bf9ed4e06e.compute.views",
+      "bytes": 141,
+      "kind": "previous-port-excluded"
+    },
+    {
+      "path": "shader-replace/22f3f0f74693bff9.compute.dxil",
+      "bytes": 221764,
+      "kind": "previous-port-excluded"
+    },
+    {
+      "path": "shader-replace/22f3f0f74693bff9.compute.views",
+      "bytes": 141,
+      "kind": "previous-port-excluded"
+    },
+    {
+      "path": "shader-replace/2561af9577c47289.compute.dxil",
+      "bytes": 135100,
+      "kind": "previous-port-excluded"
+    },
+    {
+      "path": "shader-replace/306e8053bb5c7b83.compute.dxil",
+      "bytes": 31496,
+      "kind": "previous-port-excluded"
+    },
+    {
+      "path": "shader-replace/306e8053bb5c7b83.compute.views",
+      "bytes": 110,
+      "kind": "previous-port-excluded"
+    },
+    {
+      "path": "shader-replace/32ed072b9f845048.compute.dxil",
+      "bytes": 4000,
+      "kind": "previous-port-excluded"
+    },
+    {
+      "path": "shader-replace/32ed072b9f845048.compute.views",
+      "bytes": 93,
+      "kind": "previous-port-excluded"
+    },
+    {
+      "path": "shader-replace/3592426e3e9142d8.compute.dxil",
+      "bytes": 50852,
+      "kind": "previous-port-excluded"
+    },
+    {
+      "path": "shader-replace/3592426e3e9142d8.compute.views",
+      "bytes": 110,
+      "kind": "previous-port-excluded"
+    },
+    {
+      "path": "shader-replace/36f04a4ed0ad1d9b.compute.dxil",
+      "bytes": 20432,
+      "kind": "previous-port-excluded"
+    },
+    {
+      "path": "shader-replace/36f04a4ed0ad1d9b.compute.views",
+      "bytes": 101,
+      "kind": "previous-port-excluded"
+    },
+    {
+      "path": "shader-replace/381ef16494cc782d.compute.dxil",
+      "bytes": 79616,
+      "kind": "previous-port-excluded"
+    },
+    {
+      "path": "shader-replace/381ef16494cc782d.compute.views",
+      "bytes": 792,
+      "kind": "previous-port-excluded"
+    },
+    {
+      "path": "shader-replace/3adb6fc86da11a5b.compute.dxil",
+      "bytes": 26552,
+      "kind": "previous-port-excluded"
+    },
+    {
+      "path": "shader-replace/3adb6fc86da11a5b.compute.views",
+      "bytes": 103,
+      "kind": "previous-port-excluded"
+    },
+    {
+      "path": "shader-replace/3d121c93c7f9a057.compute.dxil",
+      "bytes": 18308,
+      "kind": "previous-port-excluded"
+    },
+    {
+      "path": "shader-replace/3d121c93c7f9a057.compute.views",
+      "bytes": 94,
+      "kind": "previous-port-excluded"
+    },
+    {
+      "path": "shader-replace/41d9434155880e8a.compute.dxil",
+      "bytes": 49468,
+      "kind": "previous-port-excluded"
+    },
+    {
+      "path": "shader-replace/41d9434155880e8a.compute.views",
+      "bytes": 685,
+      "kind": "previous-port-excluded"
+    },
+    {
+      "path": "shader-replace/43ce3255529b200a.compute.dxil",
+      "bytes": 146808,
+      "kind": "previous-port-excluded"
+    },
+    {
+      "path": "shader-replace/43ce3255529b200a.compute.views",
+      "bytes": 124,
+      "kind": "previous-port-excluded"
+    },
+    {
+      "path": "shader-replace/47c46db387f30d7e.compute.dxil",
+      "bytes": 20352,
+      "kind": "previous-port-excluded"
+    },
+    {
+      "path": "shader-replace/47c46db387f30d7e.compute.views",
+      "bytes": 268,
+      "kind": "previous-port-excluded"
+    },
+    {
+      "path": "shader-replace/4e816e1ef600ddcf.compute.dxil",
+      "bytes": 36244,
+      "kind": "previous-port-excluded"
+    },
+    {
+      "path": "shader-replace/4e816e1ef600ddcf.compute.views",
+      "bytes": 111,
+      "kind": "previous-port-excluded"
+    },
+    {
+      "path": "shader-replace/51ada146938b49a2.compute.dxil",
+      "bytes": 10972,
+      "kind": "previous-port-excluded"
+    },
+    {
+      "path": "shader-replace/51ada146938b49a2.compute.views",
+      "bytes": 101,
+      "kind": "previous-port-excluded"
+    },
+    {
+      "path": "shader-replace/534b3645dd344ab2.compute.dxil",
+      "bytes": 206940,
+      "kind": "previous-port-excluded"
+    },
+    {
+      "path": "shader-replace/534b3645dd344ab2.compute.views",
+      "bytes": 121,
+      "kind": "previous-port-excluded"
+    },
+    {
+      "path": "shader-replace/559d9f0184e15fe3.compute.dxil",
+      "bytes": 27064,
+      "kind": "previous-port-excluded"
+    },
+    {
+      "path": "shader-replace/559d9f0184e15fe3.compute.views",
+      "bytes": 355,
+      "kind": "previous-port-excluded"
+    },
+    {
+      "path": "shader-replace/5f13c9550dc4ab39.compute.dxil",
+      "bytes": 5532,
+      "kind": "previous-port-excluded"
+    },
+    {
+      "path": "shader-replace/5f13c9550dc4ab39.compute.views",
+      "bytes": 94,
+      "kind": "previous-port-excluded"
+    },
+    {
+      "path": "shader-replace/645f920002a6a43f.compute.dxil",
+      "bytes": 19980,
+      "kind": "previous-port-excluded"
+    },
+    {
+      "path": "shader-replace/645f920002a6a43f.compute.views",
+      "bytes": 266,
+      "kind": "previous-port-excluded"
+    },
+    {
+      "path": "shader-replace/6871d6e4b3ac9a10.compute.dxil",
+      "bytes": 120464,
+      "kind": "previous-port-excluded"
+    },
+    {
+      "path": "shader-replace/693d1d787d4a22eb.compute.dxil",
+      "bytes": 263652,
+      "kind": "previous-port-excluded"
+    },
+    {
+      "path": "shader-replace/693d1d787d4a22eb.compute.views",
+      "bytes": 142,
+      "kind": "previous-port-excluded"
+    },
+    {
+      "path": "shader-replace/6d7fe7745ab9c6d8.compute.dxil",
+      "bytes": 65732,
+      "kind": "previous-port-excluded"
+    },
+    {
+      "path": "shader-replace/6d7fe7745ab9c6d8.compute.views",
+      "bytes": 794,
+      "kind": "previous-port-excluded"
+    },
+    {
+      "path": "shader-replace/7c1419b5888b6d38.compute.dxil",
+      "bytes": 68856,
+      "kind": "previous-port-excluded"
+    },
+    {
+      "path": "shader-replace/7c649c422f6208e4.pixel.dxil",
+      "bytes": 22148,
+      "kind": "previous-port-excluded"
+    },
+    {
+      "path": "shader-replace/7ec122fc9eedf367.compute.dxil",
+      "bytes": 359336,
+      "kind": "previous-port-excluded"
+    },
+    {
+      "path": "shader-replace/7ec122fc9eedf367.compute.views",
+      "bytes": 142,
+      "kind": "previous-port-excluded"
+    },
+    {
+      "path": "shader-replace/813783478ebb80e6.compute.dxil",
+      "bytes": 229072,
+      "kind": "previous-port-excluded"
+    },
+    {
+      "path": "shader-replace/813783478ebb80e6.compute.views",
+      "bytes": 129,
+      "kind": "previous-port-excluded"
+    },
+    {
+      "path": "shader-replace/881646f629ed5b13.compute.dxil",
+      "bytes": 106780,
+      "kind": "previous-port-excluded"
+    },
+    {
+      "path": "shader-replace/881646f629ed5b13.compute.views",
+      "bytes": 115,
+      "kind": "previous-port-excluded"
+    },
+    {
+      "path": "shader-replace/8e5d070d8d4793ea.compute.dxil",
+      "bytes": 78868,
+      "kind": "previous-port-excluded"
+    },
+    {
+      "path": "shader-replace/8e5d070d8d4793ea.compute.views",
+      "bytes": 791,
+      "kind": "previous-port-excluded"
+    },
+    {
+      "path": "shader-replace/926c46bab3b86bd6.compute.dxil",
+      "bytes": 66008,
+      "kind": "previous-port-excluded"
+    },
+    {
+      "path": "shader-replace/96ccb14ef981fd85.compute.dxil",
+      "bytes": 97332,
+      "kind": "previous-port-excluded"
+    },
+    {
+      "path": "shader-replace/96ccb14ef981fd85.compute.interface",
+      "bytes": 795,
+      "kind": "previous-port-excluded"
+    },
+    {
+      "path": "shader-replace/96ccb14ef981fd85.compute.views",
+      "bytes": 488,
+      "kind": "previous-port-excluded"
+    },
+    {
+      "path": "shader-replace/9701445db7a7e2f9.compute.dxil",
+      "bytes": 127604,
+      "kind": "previous-port-excluded"
+    },
+    {
+      "path": "shader-replace/9701445db7a7e2f9.compute.views",
+      "bytes": 135,
+      "kind": "previous-port-excluded"
+    },
+    {
+      "path": "shader-replace/9ac4b1d124bf5473.compute.dxil",
+      "bytes": 22088,
+      "kind": "previous-port-excluded"
+    },
+    {
+      "path": "shader-replace/9ac4b1d124bf5473.compute.views",
+      "bytes": 102,
+      "kind": "previous-port-excluded"
+    },
+    {
+      "path": "shader-replace/9ad3577822ed8af2.compute.dxil",
+      "bytes": 140840,
+      "kind": "previous-port-excluded"
+    },
+    {
+      "path": "shader-replace/9ad3577822ed8af2.compute.views",
+      "bytes": 136,
+      "kind": "previous-port-excluded"
+    },
+    {
+      "path": "shader-replace/a10179ab7eda0dc3.compute.dxil",
+      "bytes": 120260,
+      "kind": "previous-port-excluded"
+    },
+    {
+      "path": "shader-replace/a1b20bc47e3c9597.compute.dxil",
+      "bytes": 31904,
+      "kind": "previous-port-excluded"
+    },
+    {
+      "path": "shader-replace/a1b20bc47e3c9597.compute.views",
+      "bytes": 557,
+      "kind": "previous-port-excluded"
+    },
+    {
+      "path": "shader-replace/a1bf269d5b19f025.compute.dxil",
+      "bytes": 4416,
+      "kind": "previous-port-excluded"
+    },
+    {
+      "path": "shader-replace/a41f0b553a07e79d.compute.dxil",
+      "bytes": 255192,
+      "kind": "previous-port-excluded"
+    },
+    {
+      "path": "shader-replace/a41f0b553a07e79d.compute.views",
+      "bytes": 141,
+      "kind": "previous-port-excluded"
+    },
+    {
+      "path": "shader-replace/a74a0746279f960d.compute.dxil",
+      "bytes": 37216,
+      "kind": "previous-port-excluded"
+    },
+    {
+      "path": "shader-replace/a74a0746279f960d.compute.views",
+      "bytes": 102,
+      "kind": "previous-port-excluded"
+    },
+    {
+      "path": "shader-replace/a96bb7e19625fc8d.compute.dxil",
+      "bytes": 139288,
+      "kind": "previous-port-excluded"
+    },
+    {
+      "path": "shader-replace/a96bb7e19625fc8d.compute.views",
+      "bytes": 135,
+      "kind": "previous-port-excluded"
+    },
+    {
+      "path": "shader-replace/aeb93e0888250bd3.compute.dxil",
+      "bytes": 43932,
+      "kind": "previous-port-excluded"
+    },
+    {
+      "path": "shader-replace/aeb93e0888250bd3.compute.views",
+      "bytes": 102,
+      "kind": "previous-port-excluded"
+    },
+    {
+      "path": "shader-replace/afeea48bbb9913ad.compute.dxil",
+      "bytes": 45064,
+      "kind": "previous-port-excluded"
+    },
+    {
+      "path": "shader-replace/afeea48bbb9913ad.compute.views",
+      "bytes": 556,
+      "kind": "previous-port-excluded"
+    },
+    {
+      "path": "shader-replace/b0f711280e298008.compute.dxil",
+      "bytes": 32904,
+      "kind": "previous-port-excluded"
+    },
+    {
+      "path": "shader-replace/b0f711280e298008.compute.views",
+      "bytes": 301,
+      "kind": "previous-port-excluded"
+    },
+    {
+      "path": "shader-replace/b1e1f8b58b12a8bb.compute.dxil",
+      "bytes": 120660,
+      "kind": "previous-port-excluded"
+    },
+    {
+      "path": "shader-replace/b1e1f8b58b12a8bb.compute.views",
+      "bytes": 123,
+      "kind": "previous-port-excluded"
+    },
+    {
+      "path": "shader-replace/b1eb5db361c10621.compute.dxil",
+      "bytes": 27284,
+      "kind": "previous-port-excluded"
+    },
+    {
+      "path": "shader-replace/b58eb3ca6ee46427.compute.dxil",
+      "bytes": 46592,
+      "kind": "previous-port-excluded"
+    },
+    {
+      "path": "shader-replace/b58eb3ca6ee46427.compute.views",
+      "bytes": 110,
+      "kind": "previous-port-excluded"
+    },
+    {
+      "path": "shader-replace/b8f3f7979d6bbc50.compute.dxil",
+      "bytes": 12596,
+      "kind": "previous-port-excluded"
+    },
+    {
+      "path": "shader-replace/b96880482a17f632.compute.dxil",
+      "bytes": 12000,
+      "kind": "previous-port-excluded"
+    },
+    {
+      "path": "shader-replace/be1e7049f0bd75d0.compute.dxil",
+      "bytes": 20348,
+      "kind": "previous-port-excluded"
+    },
+    {
+      "path": "shader-replace/be1e7049f0bd75d0.compute.views",
+      "bytes": 108,
+      "kind": "previous-port-excluded"
+    },
+    {
+      "path": "shader-replace/be59cd593738e557.compute.dxil",
+      "bytes": 19732,
+      "kind": "previous-port-excluded"
+    },
+    {
+      "path": "shader-replace/be59cd593738e557.compute.views",
+      "bytes": 100,
+      "kind": "previous-port-excluded"
+    },
+    {
+      "path": "shader-replace/c07823591d4c66c0.compute.dxil",
+      "bytes": 27328,
+      "kind": "previous-port-excluded"
+    },
+    {
+      "path": "shader-replace/c2d3fdeffa839418.compute.dxil",
+      "bytes": 165248,
+      "kind": "previous-port-excluded"
+    },
+    {
+      "path": "shader-replace/c2d3fdeffa839418.compute.views",
+      "bytes": 136,
+      "kind": "previous-port-excluded"
+    },
+    {
+      "path": "shader-replace/c3f65a5eb6b8cbb3.pixel.dxil",
+      "bytes": 27252,
+      "kind": "previous-port-excluded"
+    },
+    {
+      "path": "shader-replace/c4183d3cbee28e8e.compute.dxil",
+      "bytes": 35280,
+      "kind": "previous-port-excluded"
+    },
+    {
+      "path": "shader-replace/c44697c4f620d86e.compute.dxil",
+      "bytes": 20348,
+      "kind": "previous-port-excluded"
+    },
+    {
+      "path": "shader-replace/c44697c4f620d86e.compute.views",
+      "bytes": 108,
+      "kind": "previous-port-excluded"
+    },
+    {
+      "path": "shader-replace/ca91c1392fd098a4.compute.dxil",
+      "bytes": 35244,
+      "kind": "previous-port-excluded"
+    },
+    {
+      "path": "shader-replace/ca91c1392fd098a4.compute.views",
+      "bytes": 431,
+      "kind": "previous-port-excluded"
+    },
+    {
+      "path": "shader-replace/caf96a3229145fa6.compute.dxil",
+      "bytes": 54268,
+      "kind": "previous-port-excluded"
+    },
+    {
+      "path": "shader-replace/caf96a3229145fa6.compute.views",
+      "bytes": 365,
+      "kind": "previous-port-excluded"
+    },
+    {
+      "path": "shader-replace/d3c330847c597f3c.compute.dxil",
+      "bytes": 8704,
+      "kind": "previous-port-excluded"
+    },
+    {
+      "path": "shader-replace/d50c03da6d935d87.compute.dxil",
+      "bytes": 198936,
+      "kind": "previous-port-excluded"
+    },
+    {
+      "path": "shader-replace/d50c03da6d935d87.compute.views",
+      "bytes": 136,
+      "kind": "previous-port-excluded"
+    },
+    {
+      "path": "shader-replace/d5f6125b52723fc9.compute.dxil",
+      "bytes": 35244,
+      "kind": "previous-port-excluded"
+    },
+    {
+      "path": "shader-replace/d5f6125b52723fc9.compute.views",
+      "bytes": 431,
+      "kind": "previous-port-excluded"
+    },
+    {
+      "path": "shader-replace/d72397c79be4bd1a.compute.dxil",
+      "bytes": 5012,
+      "kind": "previous-port-excluded"
+    },
+    {
+      "path": "shader-replace/dbdbf36298727135.compute.dxil",
+      "bytes": 102440,
+      "kind": "previous-port-excluded"
+    },
+    {
+      "path": "shader-replace/dbdbf36298727135.compute.interface",
+      "bytes": 794,
+      "kind": "previous-port-excluded"
+    },
+    {
+      "path": "shader-replace/dbdbf36298727135.compute.views",
+      "bytes": 543,
+      "kind": "previous-port-excluded"
+    },
+    {
+      "path": "shader-replace/e4a9f58e3acfcf7b.compute.dxil",
+      "bytes": 35940,
+      "kind": "previous-port-excluded"
+    },
+    {
+      "path": "shader-replace/e8c962358d862e3f.compute.dxil",
+      "bytes": 32772,
+      "kind": "previous-port-excluded"
+    },
+    {
+      "path": "shader-replace/e8c962358d862e3f.compute.views",
+      "bytes": 562,
+      "kind": "previous-port-excluded"
+    },
+    {
+      "path": "shader-replace/e9c39e7efe3c508d.compute.dxil",
+      "bytes": 133612,
+      "kind": "previous-port-excluded"
+    },
+    {
+      "path": "shader-replace/e9c39e7efe3c508d.compute.views",
+      "bytes": 116,
+      "kind": "previous-port-excluded"
+    },
+    {
+      "path": "shader-replace/ecbdc68c0c21db6f.compute.dxil",
+      "bytes": 8736,
+      "kind": "previous-port-excluded"
+    },
+    {
+      "path": "shader-replace/f22a76fcb967ee59.compute.dxil",
+      "bytes": 26600,
+      "kind": "previous-port-excluded"
+    },
+    {
+      "path": "shader-replace/f22a76fcb967ee59.compute.views",
+      "bytes": 109,
+      "kind": "previous-port-excluded"
+    },
+    {
+      "path": "shader-replace/f607780aa8e502d0.compute.dxil",
+      "bytes": 6992,
+      "kind": "previous-port-excluded"
+    },
+    {
+      "path": "shader-replace/f607780aa8e502d0.compute.views",
+      "bytes": 102,
+      "kind": "previous-port-excluded"
+    },
+    {
+      "path": "shader-replace/f656e96a62bb116b.compute.dxil",
+      "bytes": 185860,
+      "kind": "previous-port-excluded"
+    },
+    {
+      "path": "shader-replace/f656e96a62bb116b.compute.views",
+      "bytes": 135,
+      "kind": "previous-port-excluded"
+    },
+    {
+      "path": "shader-replace/f76abe011ea678b3.compute.dxil",
+      "bytes": 29940,
+      "kind": "previous-port-excluded"
+    },
+    {
+      "path": "shader-replace/f76abe011ea678b3.compute.views",
+      "bytes": 328,
+      "kind": "previous-port-excluded"
+    },
+    {
+      "path": "shader-replace/fb515ca95d694c18.compute.dxil",
+      "bytes": 287004,
+      "kind": "previous-port-excluded"
+    },
+    {
+      "path": "shader-replace/fb515ca95d694c18.compute.views",
+      "bytes": 122,
+      "kind": "previous-port-excluded"
+    },
+    {
+      "path": "shader-replace/ffd9788ba9fec033.compute.dxil",
+      "bytes": 340872,
+      "kind": "previous-port-excluded"
+    },
+    {
+      "path": "shader-replace/ffd9788ba9fec033.compute.views",
+      "bytes": 142,
+      "kind": "previous-port-excluded"
+    },
+    {
+      "path": "shader-replace/heap-2097152/002e93a6cc2aa355.compute.dxil",
+      "bytes": 60656,
+      "kind": "previous-port-excluded"
+    },
+    {
+      "path": "shader-replace/heap-2097152/02737aba304c298a.compute.dxil",
+      "bytes": 6656,
+      "kind": "previous-port-excluded"
+    },
+    {
+      "path": "shader-replace/heap-2097152/07c93bfb77fecebb.compute.dxil",
+      "bytes": 53752,
+      "kind": "previous-port-excluded"
+    },
+    {
+      "path": "shader-replace/heap-2097152/07fb4c723c4241ed.compute.dxil",
+      "bytes": 4960,
+      "kind": "previous-port-excluded"
+    },
+    {
+      "path": "shader-replace/heap-2097152/0873f80dd84a3c5c.compute.dxil",
+      "bytes": 11180,
+      "kind": "previous-port-excluded"
+    },
+    {
+      "path": "shader-replace/heap-2097152/08e50a381bf0a55d.compute.dxil",
+      "bytes": 51128,
+      "kind": "previous-port-excluded"
+    },
+    {
+      "path": "shader-replace/heap-2097152/0e64f14fae060d04.compute.dxil",
+      "bytes": 74744,
+      "kind": "previous-port-excluded"
+    },
+    {
+      "path": "shader-replace/heap-2097152/0f9382de73901605.compute.dxil",
+      "bytes": 29736,
+      "kind": "previous-port-excluded"
+    },
+    {
+      "path": "shader-replace/heap-2097152/0fa0a1fcb90a8d21.compute.dxil",
+      "bytes": 51816,
+      "kind": "previous-port-excluded"
+    },
+    {
+      "path": "shader-replace/heap-2097152/1250dc0656b3c091.compute.dxil",
+      "bytes": 306896,
+      "kind": "previous-port-excluded"
+    },
+    {
+      "path": "shader-replace/heap-2097152/136986812880cead.compute.dxil",
+      "bytes": 27172,
+      "kind": "previous-port-excluded"
+    },
+    {
+      "path": "shader-replace/heap-2097152/17829ac71aab4e8d.compute.dxil",
+      "bytes": 43432,
+      "kind": "previous-port-excluded"
+    },
+    {
+      "path": "shader-replace/heap-2097152/191ecaed66eea3b1.compute.dxil",
+      "bytes": 173256,
+      "kind": "previous-port-excluded"
+    },
+    {
+      "path": "shader-replace/heap-2097152/1f1fbd86759b3da2.compute.dxil",
+      "bytes": 12216,
+      "kind": "previous-port-excluded"
+    },
+    {
+      "path": "shader-replace/heap-2097152/221925bf9ed4e06e.compute.dxil",
+      "bytes": 311928,
+      "kind": "previous-port-excluded"
+    },
+    {
+      "path": "shader-replace/heap-2097152/22f3f0f74693bff9.compute.dxil",
+      "bytes": 219736,
+      "kind": "previous-port-excluded"
+    },
+    {
+      "path": "shader-replace/heap-2097152/2561af9577c47289.compute.dxil",
+      "bytes": 135100,
+      "kind": "previous-port-excluded"
+    },
+    {
+      "path": "shader-replace/heap-2097152/306e8053bb5c7b83.compute.dxil",
+      "bytes": 31196,
+      "kind": "previous-port-excluded"
+    },
+    {
+      "path": "shader-replace/heap-2097152/32ed072b9f845048.compute.dxil",
+      "bytes": 3972,
+      "kind": "previous-port-excluded"
+    },
+    {
+      "path": "shader-replace/heap-2097152/3592426e3e9142d8.compute.dxil",
+      "bytes": 50680,
+      "kind": "previous-port-excluded"
+    },
+    {
+      "path": "shader-replace/heap-2097152/36f04a4ed0ad1d9b.compute.dxil",
+      "bytes": 20328,
+      "kind": "previous-port-excluded"
+    },
+    {
+      "path": "shader-replace/heap-2097152/381ef16494cc782d.compute.dxil",
+      "bytes": 78912,
+      "kind": "previous-port-excluded"
+    },
+    {
+      "path": "shader-replace/heap-2097152/3adb6fc86da11a5b.compute.dxil",
+      "bytes": 26300,
+      "kind": "previous-port-excluded"
+    },
+    {
+      "path": "shader-replace/heap-2097152/3d121c93c7f9a057.compute.dxil",
+      "bytes": 18096,
+      "kind": "previous-port-excluded"
+    },
+    {
+      "path": "shader-replace/heap-2097152/41d9434155880e8a.compute.dxil",
+      "bytes": 49320,
+      "kind": "previous-port-excluded"
+    },
+    {
+      "path": "shader-replace/heap-2097152/43ce3255529b200a.compute.dxil",
+      "bytes": 145148,
+      "kind": "previous-port-excluded"
+    },
+    {
+      "path": "shader-replace/heap-2097152/47c46db387f30d7e.compute.dxil",
+      "bytes": 20152,
+      "kind": "previous-port-excluded"
+    },
+    {
+      "path": "shader-replace/heap-2097152/4e816e1ef600ddcf.compute.dxil",
+      "bytes": 35876,
+      "kind": "previous-port-excluded"
+    },
+    {
+      "path": "shader-replace/heap-2097152/51ada146938b49a2.compute.dxil",
+      "bytes": 10936,
+      "kind": "previous-port-excluded"
+    },
+    {
+      "path": "shader-replace/heap-2097152/534b3645dd344ab2.compute.dxil",
+      "bytes": 204312,
+      "kind": "previous-port-excluded"
+    },
+    {
+      "path": "shader-replace/heap-2097152/559d9f0184e15fe3.compute.dxil",
+      "bytes": 27060,
+      "kind": "previous-port-excluded"
+    },
+    {
+      "path": "shader-replace/heap-2097152/5f13c9550dc4ab39.compute.dxil",
+      "bytes": 5504,
+      "kind": "previous-port-excluded"
+    },
+    {
+      "path": "shader-replace/heap-2097152/645f920002a6a43f.compute.dxil",
+      "bytes": 19780,
+      "kind": "previous-port-excluded"
+    },
+    {
+      "path": "shader-replace/heap-2097152/6871d6e4b3ac9a10.compute.dxil",
+      "bytes": 120460,
+      "kind": "previous-port-excluded"
+    },
+    {
+      "path": "shader-replace/heap-2097152/693d1d787d4a22eb.compute.dxil",
+      "bytes": 260944,
+      "kind": "previous-port-excluded"
+    },
+    {
+      "path": "shader-replace/heap-2097152/6d7fe7745ab9c6d8.compute.dxil",
+      "bytes": 65728,
+      "kind": "previous-port-excluded"
+    },
+    {
+      "path": "shader-replace/heap-2097152/7c1419b5888b6d38.compute.dxil",
+      "bytes": 68512,
+      "kind": "previous-port-excluded"
+    },
+    {
+      "path": "shader-replace/heap-2097152/7c649c422f6208e4.pixel.dxil",
+      "bytes": 22100,
+      "kind": "previous-port-excluded"
+    },
+    {
+      "path": "shader-replace/heap-2097152/7ec122fc9eedf367.compute.dxil",
+      "bytes": 355912,
+      "kind": "previous-port-excluded"
+    },
+    {
+      "path": "shader-replace/heap-2097152/813783478ebb80e6.compute.dxil",
+      "bytes": 226216,
+      "kind": "previous-port-excluded"
+    },
+    {
+      "path": "shader-replace/heap-2097152/881646f629ed5b13.compute.dxil",
+      "bytes": 105648,
+      "kind": "previous-port-excluded"
+    },
+    {
+      "path": "shader-replace/heap-2097152/8e5d070d8d4793ea.compute.dxil",
+      "bytes": 78164,
+      "kind": "previous-port-excluded"
+    },
+    {
+      "path": "shader-replace/heap-2097152/926c46bab3b86bd6.compute.dxil",
+      "bytes": 65864,
+      "kind": "previous-port-excluded"
+    },
+    {
+      "path": "shader-replace/heap-2097152/96ccb14ef981fd85.compute.dxil",
+      "bytes": 97328,
+      "kind": "previous-port-excluded"
+    },
+    {
+      "path": "shader-replace/heap-2097152/9701445db7a7e2f9.compute.dxil",
+      "bytes": 126584,
+      "kind": "previous-port-excluded"
+    },
+    {
+      "path": "shader-replace/heap-2097152/9ac4b1d124bf5473.compute.dxil",
+      "bytes": 22016,
+      "kind": "previous-port-excluded"
+    },
+    {
+      "path": "shader-replace/heap-2097152/9ad3577822ed8af2.compute.dxil",
+      "bytes": 139528,
+      "kind": "previous-port-excluded"
+    },
+    {
+      "path": "shader-replace/heap-2097152/a10179ab7eda0dc3.compute.dxil",
+      "bytes": 120260,
+      "kind": "previous-port-excluded"
+    },
+    {
+      "path": "shader-replace/heap-2097152/a1b20bc47e3c9597.compute.dxil",
+      "bytes": 31900,
+      "kind": "previous-port-excluded"
+    },
+    {
+      "path": "shader-replace/heap-2097152/a1bf269d5b19f025.compute.dxil",
+      "bytes": 4400,
+      "kind": "previous-port-excluded"
+    },
+    {
+      "path": "shader-replace/heap-2097152/a41f0b553a07e79d.compute.dxil",
+      "bytes": 252192,
+      "kind": "previous-port-excluded"
+    },
+    {
+      "path": "shader-replace/heap-2097152/a74a0746279f960d.compute.dxil",
+      "bytes": 36752,
+      "kind": "previous-port-excluded"
+    },
+    {
+      "path": "shader-replace/heap-2097152/a96bb7e19625fc8d.compute.dxil",
+      "bytes": 137924,
+      "kind": "previous-port-excluded"
+    },
+    {
+      "path": "shader-replace/heap-2097152/aeb93e0888250bd3.compute.dxil",
+      "bytes": 43340,
+      "kind": "previous-port-excluded"
+    },
+    {
+      "path": "shader-replace/heap-2097152/afeea48bbb9913ad.compute.dxil",
+      "bytes": 45060,
+      "kind": "previous-port-excluded"
+    },
+    {
+      "path": "shader-replace/heap-2097152/b0f711280e298008.compute.dxil",
+      "bytes": 32628,
+      "kind": "previous-port-excluded"
+    },
+    {
+      "path": "shader-replace/heap-2097152/b1e1f8b58b12a8bb.compute.dxil",
+      "bytes": 119408,
+      "kind": "previous-port-excluded"
+    },
+    {
+      "path": "shader-replace/heap-2097152/b1eb5db361c10621.compute.dxil",
+      "bytes": 27272,
+      "kind": "previous-port-excluded"
+    },
+    {
+      "path": "shader-replace/heap-2097152/b58eb3ca6ee46427.compute.dxil",
+      "bytes": 46416,
+      "kind": "previous-port-excluded"
+    },
+    {
+      "path": "shader-replace/heap-2097152/b8f3f7979d6bbc50.compute.dxil",
+      "bytes": 12552,
+      "kind": "previous-port-excluded"
+    },
+    {
+      "path": "shader-replace/heap-2097152/b96880482a17f632.compute.dxil",
+      "bytes": 12000,
+      "kind": "previous-port-excluded"
+    },
+    {
+      "path": "shader-replace/heap-2097152/be1e7049f0bd75d0.compute.dxil",
+      "bytes": 20144,
+      "kind": "previous-port-excluded"
+    },
+    {
+      "path": "shader-replace/heap-2097152/be59cd593738e557.compute.dxil",
+      "bytes": 19600,
+      "kind": "previous-port-excluded"
+    },
+    {
+      "path": "shader-replace/heap-2097152/c07823591d4c66c0.compute.dxil",
+      "bytes": 27316,
+      "kind": "previous-port-excluded"
+    },
+    {
+      "path": "shader-replace/heap-2097152/c2d3fdeffa839418.compute.dxil",
+      "bytes": 163464,
+      "kind": "previous-port-excluded"
+    },
+    {
+      "path": "shader-replace/heap-2097152/c3f65a5eb6b8cbb3.pixel.dxil",
+      "bytes": 27252,
+      "kind": "previous-port-excluded"
+    },
+    {
+      "path": "shader-replace/heap-2097152/c4183d3cbee28e8e.compute.dxil",
+      "bytes": 35280,
+      "kind": "previous-port-excluded"
+    },
+    {
+      "path": "shader-replace/heap-2097152/c44697c4f620d86e.compute.dxil",
+      "bytes": 20144,
+      "kind": "previous-port-excluded"
+    },
+    {
+      "path": "shader-replace/heap-2097152/ca91c1392fd098a4.compute.dxil",
+      "bytes": 35008,
+      "kind": "previous-port-excluded"
+    },
+    {
+      "path": "shader-replace/heap-2097152/caf96a3229145fa6.compute.dxil",
+      "bytes": 54264,
+      "kind": "previous-port-excluded"
+    },
+    {
+      "path": "shader-replace/heap-2097152/d3c330847c597f3c.compute.dxil",
+      "bytes": 8676,
+      "kind": "previous-port-excluded"
+    },
+    {
+      "path": "shader-replace/heap-2097152/d50c03da6d935d87.compute.dxil",
+      "bytes": 197364,
+      "kind": "previous-port-excluded"
+    },
+    {
+      "path": "shader-replace/heap-2097152/d5f6125b52723fc9.compute.dxil",
+      "bytes": 35008,
+      "kind": "previous-port-excluded"
+    },
+    {
+      "path": "shader-replace/heap-2097152/d72397c79be4bd1a.compute.dxil",
+      "bytes": 4996,
+      "kind": "previous-port-excluded"
+    },
+    {
+      "path": "shader-replace/heap-2097152/dbdbf36298727135.compute.dxil",
+      "bytes": 101684,
+      "kind": "previous-port-excluded"
+    },
+    {
+      "path": "shader-replace/heap-2097152/e4a9f58e3acfcf7b.compute.dxil",
+      "bytes": 35940,
+      "kind": "previous-port-excluded"
+    },
+    {
+      "path": "shader-replace/heap-2097152/e8c962358d862e3f.compute.dxil",
+      "bytes": 32772,
+      "kind": "previous-port-excluded"
+    },
+    {
+      "path": "shader-replace/heap-2097152/e9c39e7efe3c508d.compute.dxil",
+      "bytes": 132064,
+      "kind": "previous-port-excluded"
+    },
+    {
+      "path": "shader-replace/heap-2097152/ecbdc68c0c21db6f.compute.dxil",
+      "bytes": 8708,
+      "kind": "previous-port-excluded"
+    },
+    {
+      "path": "shader-replace/heap-2097152/f22a76fcb967ee59.compute.dxil",
+      "bytes": 26528,
+      "kind": "previous-port-excluded"
+    },
+    {
+      "path": "shader-replace/heap-2097152/f607780aa8e502d0.compute.dxil",
+      "bytes": 6936,
+      "kind": "previous-port-excluded"
+    },
+    {
+      "path": "shader-replace/heap-2097152/f656e96a62bb116b.compute.dxil",
+      "bytes": 184472,
+      "kind": "previous-port-excluded"
+    },
+    {
+      "path": "shader-replace/heap-2097152/f76abe011ea678b3.compute.dxil",
+      "bytes": 29736,
+      "kind": "previous-port-excluded"
+    },
+    {
+      "path": "shader-replace/heap-2097152/fb515ca95d694c18.compute.dxil",
+      "bytes": 282896,
+      "kind": "previous-port-excluded"
+    },
+    {
+      "path": "shader-replace/heap-2097152/ffd9788ba9fec033.compute.dxil",
+      "bytes": 336348,
+      "kind": "previous-port-excluded"
+    },
+    {
+      "path": "shaders.rpf",
+      "bytes": 411695600,
+      "kind": "local-game-data",
+      "header_signature": "39465052",
+      "observed_header_matches": true
+    },
+    {
+      "path": "streamline/NvLowLatencyVk.dll",
+      "bytes": 57840,
+      "kind": "local-library-candidate"
+    },
+    {
+      "path": "streamline/nvngx_deepdvc.dll",
+      "bytes": 3104880,
+      "kind": "local-library-candidate"
+    },
+    {
+      "path": "streamline/nvngx_dlss.dll",
+      "bytes": 58956912,
+      "kind": "local-library-candidate"
+    },
+    {
+      "path": "streamline/nvngx_dlssd.dll",
+      "bytes": 48343664,
+      "kind": "local-library-candidate"
+    },
+    {
+      "path": "streamline/nvngx_dlssg.dll",
+      "bytes": 7506544,
+      "kind": "local-library-candidate"
+    },
+    {
+      "path": "streamline/sl.common.dll",
+      "bytes": 843904,
+      "kind": "local-library-candidate"
+    },
+    {
+      "path": "streamline/sl.deepdvc.dll",
+      "bytes": 376448,
+      "kind": "local-library-candidate"
+    },
+    {
+      "path": "streamline/sl.directsr.dll",
+      "bytes": 369792,
+      "kind": "local-library-candidate"
+    },
+    {
+      "path": "streamline/sl.dlss.dll",
+      "bytes": 422016,
+      "kind": "local-library-candidate"
+    },
+    {
+      "path": "streamline/sl.dlss_d.dll",
+      "bytes": 437376,
+      "kind": "local-library-candidate"
+    },
+    {
+      "path": "streamline/sl.dlss_g.dll",
+      "bytes": 637056,
+      "kind": "local-library-candidate"
+    },
+    {
+      "path": "streamline/sl.interposer.dll",
+      "bytes": 652928,
+      "kind": "local-library-candidate"
+    },
+    {
+      "path": "streamline/sl.nis.dll",
+      "bytes": 1155712,
+      "kind": "local-library-candidate"
+    },
+    {
+      "path": "streamline/sl.nvperf.dll",
+      "bytes": 761472,
+      "kind": "local-library-candidate"
+    },
+    {
+      "path": "streamline/sl.pcl.dll",
+      "bytes": 360064,
+      "kind": "local-library-candidate"
+    },
+    {
+      "path": "streamline/sl.reflex.dll",
+      "bytes": 388736,
+      "kind": "local-library-candidate"
+    },
+    {
+      "path": "textures.rpf",
+      "bytes": 192585024,
+      "kind": "local-game-data",
+      "header_signature": "39465052",
+      "observed_header_matches": true
+    }
+  ],
+  "local_binary_inventory": [
+    {
+      "path": "bink2w64.dll",
+      "kind": "previous-port-excluded",
+      "sha256": "2a62430108387a1f995d0d805318fbce61110962c3053f4c6937895de35e7e3f",
+      "machine": "0x8664",
+      "module_count": 18,
+      "named_export_count": 74,
+      "direct_previous_port_imports": [
+        "gta6_runtime.dll"
+      ],
+      "abi_verified": false,
+      "provenance_verified": false
+    },
+    {
+      "path": "D3D12/D3D12Core.dll",
+      "kind": "local-library-candidate",
+      "sha256": "70a6d47d335b4a15180544c01a35b84474522a369dc582d85fe057313a3aeaa0",
+      "machine": "0x8664",
+      "module_count": 47,
+      "named_export_count": 2,
+      "direct_previous_port_imports": [],
+      "abi_verified": false,
+      "provenance_verified": false
+    },
+    {
+      "path": "D3D12/d3d12SDKLayers.dll",
+      "kind": "local-library-candidate",
+      "sha256": "3140822f550003d322b0a0681e0c40af7364c561296a1d7eeb96b3258c9cd32d",
+      "machine": "0x8664",
+      "module_count": 29,
+      "named_export_count": 5,
+      "direct_previous_port_imports": [],
+      "abi_verified": false,
+      "provenance_verified": false
+    },
+    {
+      "path": "dstorage.dll",
+      "kind": "local-library-candidate",
+      "sha256": "7f8d110fff4aaba15ba50135daf0584faa098942dc24f5853abfc66bd617e19d",
+      "machine": "0x8664",
+      "module_count": 22,
+      "named_export_count": 5,
+      "direct_previous_port_imports": [],
+      "abi_verified": false,
+      "provenance_verified": false
+    },
+    {
+      "path": "dstoragecore.dll",
+      "kind": "local-library-candidate",
+      "sha256": "7a5d3c9b5dee9ac9ac10af6761f5bb46b498f57c45b87bfa50aaf95210490cd8",
+      "machine": "0x8664",
+      "module_count": 37,
+      "named_export_count": 4,
+      "direct_previous_port_imports": [],
+      "abi_verified": false,
+      "provenance_verified": false
+    },
+    {
+      "path": "dxcompiler.dll",
+      "kind": "local-library-candidate",
+      "sha256": "518cca724267f5d89e1ab5610b70cdcb29311ed65bb9f20ce956f451e7245238",
+      "machine": "0x8664",
+      "module_count": 4,
+      "named_export_count": 2,
+      "direct_previous_port_imports": [],
+      "abi_verified": false,
+      "provenance_verified": false
+    },
+    {
+      "path": "dxil.dll",
+      "kind": "local-library-candidate",
+      "sha256": "5f85c590a2580c261c8969d1667b8ffeb9bd4bb4e983e067ec880ae4e7039b85",
+      "machine": "0x8664",
+      "module_count": 3,
+      "named_export_count": 2,
+      "direct_previous_port_imports": [],
+      "abi_verified": false,
+      "provenance_verified": false
+    },
+    {
+      "path": "game_scarlett_master.exe",
+      "kind": "local-original-reference",
+      "sha256": "e95020b2fa4a721db3df59fdecf75621730ac559d8835252f6c3b658d5a08993",
+      "machine": "0x8664",
+      "module_count": 68,
+      "named_export_count": 1,
+      "direct_previous_port_imports": [],
+      "abi_verified": false,
+      "provenance_verified": false
+    },
+    {
+      "path": "gta-vi-native.exe",
+      "kind": "local-project-build",
+      "sha256": "c1c411ad744463b9efc24b43325b9e082202b93e1e3c3023b0b2cb0b463aa5ba",
+      "machine": "0x8664",
+      "module_count": 20,
+      "named_export_count": 0,
+      "direct_previous_port_imports": [],
+      "abi_verified": false,
+      "provenance_verified": false
+    },
+    {
+      "path": "gta6_runtime.dll",
+      "kind": "previous-port-excluded",
+      "sha256": "937680191edd3a4d4939bb5e1d01c8bd42b2ddbe4148ab39e72b32223c07db42",
+      "machine": "0x8664",
+      "module_count": 35,
+      "named_export_count": 191,
+      "direct_previous_port_imports": [],
+      "abi_verified": false,
+      "provenance_verified": false
+    },
+    {
+      "path": "libHttpClient.dll",
+      "kind": "local-library-candidate",
+      "sha256": "8e3e45b57fecc1dfbbffbfc0060fc6e6a0e98631c7dc9282d8d07f1448b9ecda",
+      "machine": "0x8664",
+      "module_count": 15,
+      "named_export_count": 154,
+      "direct_previous_port_imports": [],
+      "abi_verified": false,
+      "provenance_verified": false
+    },
+    {
+      "path": "libHttpClient.Windows.dll",
+      "kind": "previous-port-excluded",
+      "sha256": "42071b20148a279edb81d12a06d0ce9c92f959712a0065993093d2bc6747a539",
+      "machine": "0x8664",
+      "module_count": 5,
+      "named_export_count": 100,
+      "direct_previous_port_imports": [
+        "gta6_runtime.dll"
+      ],
+      "abi_verified": false,
+      "provenance_verified": false
+    },
+    {
+      "path": "SDL3.dll",
+      "kind": "local-library-candidate",
+      "sha256": "6cffcf8abea2d0368ac7685e1e9bdf02a4f8d02bc33f623801f5898de70c9aa1",
+      "machine": "0x8664",
+      "module_count": 11,
+      "named_export_count": 1271,
+      "direct_previous_port_imports": [],
+      "abi_verified": false,
+      "provenance_verified": false
+    },
+    {
+      "path": "streamline/NvLowLatencyVk.dll",
+      "kind": "local-library-candidate",
+      "sha256": "2a77dc3e1c724b7eea5755be0ae7423752e79a2459fae72181a9f00e3507e5d6",
+      "machine": "0x8664",
+      "module_count": 5,
+      "named_export_count": 10,
+      "direct_previous_port_imports": [],
+      "abi_verified": false,
+      "provenance_verified": false
+    },
+    {
+      "path": "streamline/nvngx_deepdvc.dll",
+      "kind": "local-library-candidate",
+      "sha256": "306556a9e64b90e9f94a6645c9425980a74a6ee47ae895bc10e3937edfa77419",
+      "machine": "0x8664",
+      "module_count": 3,
+      "named_export_count": 34,
+      "direct_previous_port_imports": [],
+      "abi_verified": false,
+      "provenance_verified": false
+    },
+    {
+      "path": "streamline/nvngx_dlss.dll",
+      "kind": "local-library-candidate",
+      "sha256": "d00b5b0ab29c3ca101b70c3a5ecb3a01b7ef33766a3383a28a18623083e6123e",
+      "machine": "0x8664",
+      "module_count": 4,
+      "named_export_count": 59,
+      "direct_previous_port_imports": [],
+      "abi_verified": false,
+      "provenance_verified": false
+    },
+    {
+      "path": "streamline/nvngx_dlssd.dll",
+      "kind": "local-library-candidate",
+      "sha256": "b49435ae346f227feafe7bbe937d88277ea0ee7323975ec06488f377fdb46cee",
+      "machine": "0x8664",
+      "module_count": 4,
+      "named_export_count": 54,
+      "direct_previous_port_imports": [],
+      "abi_verified": false,
+      "provenance_verified": false
+    },
+    {
+      "path": "streamline/nvngx_dlssg.dll",
+      "kind": "local-library-candidate",
+      "sha256": "8d59d49b36410dd6b62fef2503a5871d347415bd85d943fa0848563a95dd50c7",
+      "machine": "0x8664",
+      "module_count": 4,
+      "named_export_count": 50,
+      "direct_previous_port_imports": [],
+      "abi_verified": false,
+      "provenance_verified": false
+    },
+    {
+      "path": "streamline/sl.common.dll",
+      "kind": "local-library-candidate",
+      "sha256": "38eea3b4209afc455636ea372b5933d65fcc13becec6c84d101dcfc4d8648f75",
+      "machine": "0x8664",
+      "module_count": 22,
+      "named_export_count": 2,
+      "direct_previous_port_imports": [],
+      "abi_verified": false,
+      "provenance_verified": false
+    },
+    {
+      "path": "streamline/sl.deepdvc.dll",
+      "kind": "local-library-candidate",
+      "sha256": "2d493dccfefdc0580deb85afc65e70ae36adf77c6dd3c745c60623d9b8ac54f9",
+      "machine": "0x8664",
+      "module_count": 15,
+      "named_export_count": 2,
+      "direct_previous_port_imports": [],
+      "abi_verified": false,
+      "provenance_verified": false
+    },
+    {
+      "path": "streamline/sl.directsr.dll",
+      "kind": "local-library-candidate",
+      "sha256": "e3bbaf3e5eb906a63b3f00413c2d1c4c585ab3a2ee1946fcfa9ee2d804001c8e",
+      "machine": "0x8664",
+      "module_count": 15,
+      "named_export_count": 2,
+      "direct_previous_port_imports": [],
+      "abi_verified": false,
+      "provenance_verified": false
+    },
+    {
+      "path": "streamline/sl.dlss.dll",
+      "kind": "local-library-candidate",
+      "sha256": "18871eea87c90345da97d8109faa81ea7d5840e8d99b51b55b0e46cfa177f84e",
+      "machine": "0x8664",
+      "module_count": 15,
+      "named_export_count": 2,
+      "direct_previous_port_imports": [],
+      "abi_verified": false,
+      "provenance_verified": false
+    },
+    {
+      "path": "streamline/sl.dlss_d.dll",
+      "kind": "local-library-candidate",
+      "sha256": "8dff36fd063094eb1f659e8d4dcd52c7423859a9c4a3df3796084c48412d60ac",
+      "machine": "0x8664",
+      "module_count": 15,
+      "named_export_count": 2,
+      "direct_previous_port_imports": [],
+      "abi_verified": false,
+      "provenance_verified": false
+    },
+    {
+      "path": "streamline/sl.dlss_g.dll",
+      "kind": "local-library-candidate",
+      "sha256": "3ed9538df724993bea8a050195a6a78b9c8c8a566d5b05ade477aab3c390e90f",
+      "machine": "0x8664",
+      "module_count": 18,
+      "named_export_count": 2,
+      "direct_previous_port_imports": [],
+      "abi_verified": false,
+      "provenance_verified": false
+    },
+    {
+      "path": "streamline/sl.interposer.dll",
+      "kind": "local-library-candidate",
+      "sha256": "b1d7395aebd7b9722841d64dcf7433680020b6a8e421f851c16d5ba0c2182edf",
+      "machine": "0x8664",
+      "module_count": 18,
+      "named_export_count": 262,
+      "direct_previous_port_imports": [],
+      "abi_verified": false,
+      "provenance_verified": false
+    },
+    {
+      "path": "streamline/sl.nis.dll",
+      "kind": "local-library-candidate",
+      "sha256": "f9f3873c00e2737b22df1bf7605d4fdc7978dbf2955df4e152c5b52aada13b79",
+      "machine": "0x8664",
+      "module_count": 15,
+      "named_export_count": 2,
+      "direct_previous_port_imports": [],
+      "abi_verified": false,
+      "provenance_verified": false
+    },
+    {
+      "path": "streamline/sl.nvperf.dll",
+      "kind": "local-library-candidate",
+      "sha256": "dc5a820b97943c4d697a9ddec59b0dcde86ecadc093b401cf55980f7f89be43b",
+      "machine": "0x8664",
+      "module_count": 17,
+      "named_export_count": 2,
+      "direct_previous_port_imports": [],
+      "abi_verified": false,
+      "provenance_verified": false
+    },
+    {
+      "path": "streamline/sl.pcl.dll",
+      "kind": "local-library-candidate",
+      "sha256": "5698c38e722318681f215c9fe68e45b9bedd51378acc699d8eee26e961e57770",
+      "machine": "0x8664",
+      "module_count": 17,
+      "named_export_count": 2,
+      "direct_previous_port_imports": [],
+      "abi_verified": false,
+      "provenance_verified": false
+    },
+    {
+      "path": "streamline/sl.reflex.dll",
+      "kind": "local-library-candidate",
+      "sha256": "443577e869352436ff7ec8f4d9c90418d3e95368436ce219261e0f4f07a38122",
+      "machine": "0x8664",
+      "module_count": 15,
+      "named_export_count": 2,
+      "direct_previous_port_imports": [],
+      "abi_verified": false,
+      "provenance_verified": false
+    }
+  ],
+  "limitations": [
+    "System export resolution is not proof of matching ABI, layouts, semantics, or initialization requirements.",
+    "Candidate desktop libraries are not substitutes by name or confirmed compatible implementations.",
+    "Candidates importing the previous port runtime are excluded from independent integration. A clean import list alone does not prove provenance or ABI compatibility.",
+    "Local inventory contains paths, sizes, observed four-byte signatures and static PE metadata only. No resource payloads or executable contents are included. A header match does not validate the resource format or contents.",
+    "Previous-port binaries and replacement shaders are not inputs to the new implementation.",
+    "Dynamic imports and runtime interfaces still require legitimate documentation and tests."
+  ]
+}

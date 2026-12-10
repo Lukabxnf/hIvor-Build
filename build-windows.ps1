@@ -7,6 +7,10 @@ $ErrorActionPreference = "Stop"
 Set-Location -LiteralPath $PSScriptRoot
 & $Python tools/prepare_build.py
 if ($LASTEXITCODE -ne 0) { throw "Dependency verification failed" }
+& $Python tools/test_game_install.py
+if ($LASTEXITCODE -ne 0) { throw "Game asset contract tests failed" }
+& $Python tools/test_graphics_contract.py
+if ($LASTEXITCODE -ne 0) { throw "Graphics menu contract tests failed" }
 $env:DXC = (Resolve-Path 'target/official-sdk/compiler/dxc.exe').Path
 $env:MINIXS_GIT_SHA = "429399a"
 $env:LARP_DXC_JOBS = "2"

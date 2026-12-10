@@ -103,3 +103,32 @@ are unchanged. Upstream GPL and third-party notices remain applicable.
 - When Cargo.lock changes, regenerate the vendor archive and manifest.
 - Workflow uses a full checkout and private build artifacts, not automatic releases.
 - Source presence, package integrity and compilation do not validate gameplay.
+
+## Local game input contract and graphics menu preservation
+
+The spec/original-pe.json and spec/windows-preflight.json files describe the
+original PE32+ engine imports and platform contract requirements.
+The spec/game-install.json manifest identifies every verified original archive
+from the local installation without storing game executable or archive bytes
+in Git. Verification uses size, signature and sampled SHA-256 per archive, plus
+full SHA-256 of the executable and required Bink DLL.
+
+Verify the owner's local install:
+    python tools/game_install.py verify "C:\Games\GTA VI"
+
+For a different legitimate game build, generate a new manifest using snapshot.
+The script never copies game content. The actual game engine and archived
+textures, audio and world data remain in the original installation directory.
+
+The current F10 settings menu, F3 performance overlay, resolution, frame rate,
+texture detail, DLSS/FSR, Reflex and input options live in
+reference/runtime/MiniXS/crates/larp-game, larp-hle and larp-gpu. These modules
+are an upstream GPL-based implementation, not first-party original source.
+Preserve their behavior when building the first-party port daemon.
+The tools/test_graphics_contract.py tests guard the existing controls.
+The config/game/controls.ini and options.ini files preserve the owner's
+current settings byte-for-byte; generated releases must never overwrite
+live game settings.
+
+The asset manifest is a verified input index, not a replacement for the game
+files or a representation that every original engine ABI is implemented.
