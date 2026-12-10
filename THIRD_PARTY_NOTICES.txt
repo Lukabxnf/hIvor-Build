@@ -1,36 +1,100 @@
 THIRD-PARTY SOFTWARE NOTICES AND INFORMATION
-==============================================
+==========================================
 
-This Windows x64 build incorporates headers and/or compiled components from the
-following open-source official SDKs under their respective licenses:
+The source repository contains official public source references. The Windows
+package includes compiled components and redistributables identified below.
+Complete license texts for the components used by the build are copied into the
+package's licenses/ directory. File integrity is recorded in SHA256SUMS.txt.
+Presence of a source directory or a DLL does not establish engine integration,
+console ABI compatibility, effects support, gameplay or performance.
 
-1. Microsoft DirectX-Headers
-   Source: https://github.com/microsoft/DirectX-Headers
-   License: MIT License (see reference/sdk/DirectX-Headers/LICENSE)
-   Copyright (c) Microsoft Corporation.
+Microsoft DirectX-Headers
+  https://github.com/microsoft/DirectX-Headers
+  Source revision: bd514ce9b0c3504610e27a5d51a2f9c31063c281
+  MIT; reference/sdk/DirectX-Headers/LICENSE.
+  Public D3D12 interfaces and helpers used by the native bridge.
 
-2. Microsoft DirectStorage SDK (Headers & Reference Samples)
-   Source: https://github.com/microsoft/DirectStorage
-   License: MIT License (see reference/sdk/DirectStorage/LICENSE-CODE.txt)
-   Copyright (c) Microsoft Corporation.
+Microsoft DirectXTex and DirectXMath
+  https://github.com/microsoft/DirectXTex
+  Source revision: 6c491a1b7d80f028bf8e75902918b03e0bd98ed6
+  https://github.com/microsoft/DirectXMath
+  Source revision: df93130cf34b844ade7edd47998ed57884369176
+  MIT; LICENSE in each reference/sdk/<name>/ directory.
+  Desktop DDS, formats, BCn, mip generation, texture transfer helpers and math.
 
-3. Microsoft libHttpClient
-   Source: https://github.com/microsoft/libHttpClient
-   License: MIT License (see reference/sdk/libHttpClient/LICENSE)
-   Copyright (c) Microsoft Corporation.
+AMD D3D12MemoryAllocator
+  https://github.com/GPUOpen-LibrariesAndSDKs/D3D12MemoryAllocator
+  Source revision: effc7adce42a12b4fec956826baaff19d7e26b19
+  MIT; reference/sdk/D3D12MemoryAllocator/LICENSE.txt.
+  Desktop resource allocation and memory budget queries.
+  The hIvor snapshot also contains project changes to empty-heap retention
+  (SetSpareBlocks/GetEmptyBlockCount and FIFO trimming) in D3D12MemAlloc.h/.cpp.
+  These modifications are preserved and are not described as pristine upstream.
 
-4. AMD FidelityFX SDK (API Headers)
-   Source: https://github.com/GPUOpen-LibrariesAndSDKs/FidelityFX-SDK
-   License: MIT License (see reference/sdk/FidelityFX/LICENSE.txt)
-   Copyright (c) Advanced Micro Devices, Inc.
+Microsoft DirectStorage 1.4.0
+  https://www.nuget.org/packages/Microsoft.Direct3D.DirectStorage/1.4.0
+  DLLs acquired directly from the official NuGet package, validated against the
+  package and individual SHA-256 pins in AGENTS.md and tools/dependencies.ps1.
+  Distributed files: dstorage.dll and dstoragecore.dll for x64.
+  Runtime license: LICENSE.txt from the NuGet package.
+  Public headers/samples: reference/sdk/DirectStorage/LICENSE-CODE.txt (MIT).
+  These terms are distinct; the closed runtime is not described as MIT source.
 
-5. windows-rs (Microsoft official Rust bindings for Windows APIs)
-   Source: https://github.com/microsoft/windows-rs
-   License: MIT OR Apache-2.0
-   Copyright (c) Microsoft Corporation.
+Microsoft DirectX 12 Agility SDK 1.620.2
+  https://www.nuget.org/packages/Microsoft.Direct3D.D3D12/1.620.2
+  DLL acquired directly from the official NuGet package, validated against the
+  package and individual SHA-256 pins in AGENTS.md and tools/dependencies.ps1.
+  Distributed file: D3D12/D3D12Core.dll for x64.
+  License: LICENSE.txt from the NuGet package. Debug layers are not distributed.
 
-All MIT-licensed components are provided "AS IS", without warranty of any kind,
-express or implied. Official Microsoft redistributable DLLs (such as
-dstorage.dll, dstoragecore.dll, D3D12Core.dll, and GameInput.dll) remain
-subject to their respective Microsoft redistribution terms and are NOT bundled
-inside this source repository.
+Microsoft libHttpClient
+  https://github.com/microsoft/libHttpClient
+  Source revision: f6e56ea1c1c93ea52fb98320a941e519642d0058
+  MIT; reference/sdk/libHttpClient/LICENSE.md.
+  libHttpClient.dll is built from these sources using the documented Win32
+  WinHTTP provider, native WebSockets, XAsync and XTaskQueue implementations.
+  Desktop symbols and contracts do not prove equivalence with a console DLL.
+
+zlib
+  https://github.com/madler/zlib
+  Source commit and archive SHA-512 are read directly from the pinned official
+  libHttpClient Build/vcpkg/ports/libhttpclient-deps/deps.cmake manifest.
+  zlib license; the upstream LICENSE is included in licenses/zlib/.
+  Compiled into libHttpClient for documented gzip request/response support.
+
+AMD FidelityFX
+  https://github.com/GPUOpen-LibrariesAndSDKs/FidelityFX-SDK
+  Source revision: 7539ae8b6568ad29ed78a753404351daf3b5cca7
+  The full upstream license and the per-file MIT exceptions are retained in
+  reference/sdk/FidelityFX/LICENSE-UPSTREAM.md and licenses/FidelityFX/.
+  The SDK has mixed terms; it is not described wholesale as MIT. The original
+  LICENSE-UPSTREAM.md permits redistribution of its unmodified binaries with
+  the accompanying notices. 3rdpartynotice.md is also included in the package.
+  Distributed x64 files from this exact commit's Kits/FidelityFX/signedbin/:
+    amd_fidelityfx_loader_dx12.dll
+    amd_fidelityfx_upscaler_dx12.dll
+  These are official AMD prebuilt runtimes with embedded shaders, verified by
+  SHA-256 and AMD Authenticode signature. Our C++ bridge is compiled against
+  the matching public headers; it does not rebuild AMD's effect runtime.
+  The internal desktop test explicitly selects the FSR 3 provider and supplies
+  synthetic color/depth/motion/exposure resources. This does not integrate FSR
+  with original-engine frames. Frame generation and DLSS are not distributed.
+
+Rust dependencies, including Microsoft's windows-rs bindings
+  https://github.com/microsoft/windows-rs
+  Versions and registry integrity checks are locked by Cargo.lock.
+  Applicable MIT, Apache-2.0 and Unicode license texts from the exact resolved
+  packages are included under licenses/Rust/<crate>-<version>/.
+
+Microsoft Visual C++ 2022 release runtime, when imported by packaged binaries
+  Only required x64 files from Visual Studio 2022 VC/Redist/MSVC/.../x64/
+  Microsoft.VC143.CRT are included, with Microsoft signatures verified. The
+  files are unmodified; debug_nonredist files are never distributed.
+  Redistribution is subject to the Visual Studio license and distributable list:
+  https://learn.microsoft.com/visualstudio/releases/2022/redistribution
+  https://learn.microsoft.com/cpp/windows/redistributing-visual-cpp-files
+
+No original game resources, original executable, previous-port runtime,
+replacement shaders, modified Bink DLL or proprietary console SDK is included.
+Bink, NVIDIA DLSS/Streamline, SDL3, DXC and additional vendor libraries are not
+implicitly required or bundled without a corresponding implementation.

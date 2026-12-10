@@ -1,12 +1,7 @@
-//! Xbox Graphics (`xg_xs.dll`) Texture Address Computer interface:
-//! - `XGSuggestSwizzleMode`
-//! - `XGCreateTextureComputer`
-//!
-//! Implements deterministic mip-chain layout computation (D3D12 256-byte row-pitch alignment,
-//! BC1..BC7 4x4 block math), 64KB standard swizzle (`D3D12_TEXTURE_LAYOUT_64KB_STANDARD_SWIZZLE`)
-//! Morton tile addressing, and CPU swizzle/deswizzle conversion for desktop D3D12 upload.
-//! Proprietary console-only micro-swizzle hardware layouts are explicitly rejected rather than
-//! silently producing corrupted textures.
+//! CPU-side linear upload-layout helpers for documented desktop DXGI formats.
+//! Actual texture creation, plane layouts and upload footprints use DirectXTex and
+//! ID3D12Device::GetCopyableFootprints in the native SDK bridge. Morton ordering is
+//! a spatial algorithm, not a proven mapping for D3D12 or console hardware swizzles.
 
 use std::fmt;
 
@@ -118,32 +113,17 @@ impl fmt::Display for XgError {
 
 impl std::error::Error for XgError {}
 
-/// Documented desktop-compatible equivalent of `XGSuggestSwizzleMode`.
-pub fn suggest_swizzle_mode(desc: &XgTextureDesc) -> XgSwizzleMode {
-    if desc.is_depth_stencil || desc.format.is_depth() {
-        return XgSwizzleMode::DepthStencil64KB;
-    }
-    if desc.is_render_target {
-        return XgSwizzleMode::Displayable64KB;
-    }
-    let (bpb, bw, bh) = desc.format.block_metrics();
-    let approx_bytes =
-        ((desc.width.div_ceil(bw)) as u64) * ((desc.height.div_ceil(bh)) as u64) * (bpb as u64);
-    if approx_bytes <= 4096 {
-        XgSwizzleMode::StandardSwizzle4KB
-    } else {
-        XgSwizzleMode::StandardSwizzle64KB
-    }
-}
+/// CPU staging always uses a linear layout. GPU resources select their actual
+/// opaque/tiled layout through the documented D3D12 resource creation APIs.
+pub fn suggest_swizzle_mode(_desc: &XgTextureDesc) -> XgSwizzleMode { XgSwizzleMode::Linear }
 
-/// Independent implementation of `XGTextureAddressComputer` supporting Linear and
-/// documented D3D12 64KB/4KB standard Morton swizzle tile addressing.
+/// Application-owned layout for 2D texture arrays. `depth_or_array_size` denotes
+/// the array count here; volume textures and planar formats use DirectXTex instead.
 #[derive(Debug, Clone)]
 pub struct XgTextureComputer {
     desc: XgTextureDesc,
     layout: XgResourceLayout,
-    tile_blocks_x: u32,
-    tile_blocks_y: u32,
+    subresource_offsets: Vec<u64>,
 }
 
 impl XgTextureComputer {
@@ -151,87 +131,43 @@ impl XgTextureComputer {
         if desc.width == 0 || desc.height == 0 || desc.depth_or_array_size == 0 {
             return Err(XgError::InvalidDimensions);
         }
-        if matches!(desc.swizzle_mode, XgSwizzleMode::UndocumentedConsolePrivate) {
+        if desc.swizzle_mode != XgSwizzleMode::Linear {
             return Err(XgError::UndocumentedHardwareTileMode(desc.swizzle_mode));
         }
-
         let (bpb, bw, bh) = desc.format.block_metrics();
         let max_mips = (32 - desc.width.max(desc.height).leading_zeros()) as u16;
-        let mip_count = if desc.mip_levels == 0 {
-            max_mips.max(1)
-        } else {
-            desc.mip_levels.min(max_mips.max(1))
-        };
-
-        // Standard D3D12 64KB tile dimensions in blocks (power-of-two Morton macro-tiles).
-        let (tile_blocks_x, tile_blocks_y, base_align) = match desc.swizzle_mode {
-            XgSwizzleMode::Linear => (1, 1, D3D12_TEXTURE_DATA_PLACEMENT_ALIGNMENT),
-            XgSwizzleMode::StandardSwizzle4KB => {
-                let total_blocks = 4096 / bpb.max(1);
-                let tx = 1u32 << ((31 - total_blocks.leading_zeros()).div_ceil(2));
-                let ty = (total_blocks / tx).max(1);
-                (tx, ty, 4096)
-            }
-            XgSwizzleMode::StandardSwizzle64KB
-            | XgSwizzleMode::Displayable64KB
-            | XgSwizzleMode::DepthStencil64KB => {
-                let total_blocks = 65536 / bpb.max(1);
-                let tx = 1u32 << ((31 - total_blocks.leading_zeros()).div_ceil(2));
-                let ty = (total_blocks / tx).max(1);
-                (tx, ty, TILE_SIZE_64K)
-            }
-            XgSwizzleMode::UndocumentedConsolePrivate => unreachable!(),
-        };
-
+        let mip_count = if desc.mip_levels == 0 { max_mips } else { desc.mip_levels };
+        if mip_count > max_mips { return Err(XgError::InvalidMip(mip_count)); }
         let mut mips = Vec::with_capacity(mip_count as usize);
-        let mut cursor = 0u64;
         for m in 0..mip_count {
-            let mw = (desc.width >> m).max(1);
-            let mh = (desc.height >> m).max(1);
-            let bx = mw.div_ceil(bw);
-            let by = mh.div_ceil(bh);
-
-            let (row_pitch, slice_pitch) = if desc.swizzle_mode == XgSwizzleMode::Linear {
-                let raw_row = (bx as u64) * (bpb as u64);
-                let aligned_row = align_up(raw_row, D3D12_TEXTURE_DATA_PITCH_ALIGNMENT);
-                let slice = aligned_row * (by as u64);
-                (aligned_row, slice)
-            } else {
-                let tiles_x = bx.div_ceil(tile_blocks_x) as u64;
-                let tiles_y = by.div_ceil(tile_blocks_y) as u64;
-                let tile_bytes = (tile_blocks_x as u64) * (tile_blocks_y as u64) * (bpb as u64);
-                let row_pitch = tiles_x * (tile_blocks_x as u64) * (bpb as u64);
-                let slice = tiles_x * tiles_y * tile_bytes;
-                (row_pitch, slice)
-            };
-
-            let mip_size = slice_pitch * (desc.depth_or_array_size as u64);
-            cursor = align_up(cursor, D3D12_TEXTURE_DATA_PLACEMENT_ALIGNMENT);
-            mips.push(XgMipLayout {
-                width: mw,
-                height: mh,
-                blocks_x: bx,
-                blocks_y: by,
-                row_pitch_bytes: row_pitch,
-                slice_pitch_bytes: slice_pitch,
-                offset_bytes: cursor,
-                size_bytes: mip_size,
-            });
-            cursor = cursor.saturating_add(mip_size);
+            let width = (desc.width >> m).max(1);
+            let height = (desc.height >> m).max(1);
+            let blocks_x = width.div_ceil(bw);
+            let blocks_y = height.div_ceil(bh);
+            let row_pitch_bytes = align_up(u64::from(blocks_x) * u64::from(bpb), D3D12_TEXTURE_DATA_PITCH_ALIGNMENT)?;
+            let slice_pitch_bytes = row_pitch_bytes.checked_mul(u64::from(blocks_y)).ok_or(XgError::OutOfBounds)?;
+            mips.push(XgMipLayout { width, height, blocks_x, blocks_y, row_pitch_bytes,
+                slice_pitch_bytes, offset_bytes: 0, size_bytes: slice_pitch_bytes });
         }
-
-        let total_bytes = align_up(cursor, base_align);
-        Ok(Self {
-            desc,
-            layout: XgResourceLayout {
-                total_bytes,
-                base_alignment_bytes: base_align,
-                swizzle_mode: desc.swizzle_mode,
-                mips,
-            },
-            tile_blocks_x,
-            tile_blocks_y,
-        })
+        // D3D12 subresource ordering: mip + arraySlice * mipCount (one format plane).
+        let mut offsets = Vec::new();
+        offsets.try_reserve_exact(usize::from(mip_count) * usize::from(desc.depth_or_array_size))
+            .map_err(|_| XgError::OutOfBounds)?;
+        let mut cursor = 0u64;
+        for slice in 0..desc.depth_or_array_size {
+            for mip in &mut mips {
+                cursor = align_up(cursor, D3D12_TEXTURE_DATA_PLACEMENT_ALIGNMENT)?;
+                offsets.push(cursor);
+                if slice == 0 { mip.offset_bytes = cursor; }
+                cursor = cursor.checked_add(mip.size_bytes).ok_or(XgError::OutOfBounds)?;
+            }
+        }
+        let total_bytes = align_up(cursor, D3D12_TEXTURE_DATA_PLACEMENT_ALIGNMENT)?;
+        if total_bytes > isize::MAX as u64 { return Err(XgError::OutOfBounds); }
+        Ok(Self { desc, layout: XgResourceLayout {
+            total_bytes, base_alignment_bytes: D3D12_TEXTURE_DATA_PLACEMENT_ALIGNMENT,
+            swizzle_mode: XgSwizzleMode::Linear, mips,
+        }, subresource_offsets: offsets })
     }
 
     pub fn layout(&self) -> &XgResourceLayout {
@@ -259,25 +195,12 @@ impl XgTextureComputer {
         }
 
         let (bpb, _, _) = self.desc.format.block_metrics();
-        let slice_base = ml.offset_bytes + (slice as u64) * ml.slice_pitch_bytes;
-
-        if self.desc.swizzle_mode == XgSwizzleMode::Linear {
-            return Ok(slice_base + (block_y as u64) * ml.row_pitch_bytes + (block_x as u64) * (bpb as u64));
-        }
-
-        let tile_x = block_x / self.tile_blocks_x;
-        let tile_y = block_y / self.tile_blocks_y;
-        let in_tile_x = block_x % self.tile_blocks_x;
-        let in_tile_y = block_y % self.tile_blocks_y;
-
-        let tiles_per_row = ml.blocks_x.div_ceil(self.tile_blocks_x) as u64;
-        let tile_index = (tile_y as u64) * tiles_per_row + (tile_x as u64);
-        let tile_bytes = (self.tile_blocks_x as u64) * (self.tile_blocks_y as u64) * (bpb as u64);
-        let intra_tile_index = morton_2d(in_tile_x, in_tile_y) as u64;
-        Ok(slice_base + tile_index * tile_bytes + intra_tile_index * (bpb as u64))
+        let index = usize::from(slice) * self.layout.mips.len() + usize::from(mip);
+        let slice_base = self.subresource_offsets[index];
+        Ok(slice_base + u64::from(block_y) * ml.row_pitch_bytes + u64::from(block_x) * u64::from(bpb))
     }
 
-    /// Swizzle linear tightly-packed subresource bytes into this computer's tiled layout.
+    /// Copy rows into the validated linear staging layout (legacy method name).
     pub fn copy_linear_to_tiled(
         &self,
         mip: u16,
@@ -293,6 +216,15 @@ impl XgTextureComputer {
             .ok_or(XgError::InvalidMip(mip))?;
         let (bpb, _, _) = self.desc.format.block_metrics();
         let bpb_usize = bpb as usize;
+        let row_bytes = (ml.blocks_x as usize).checked_mul(bpb_usize).ok_or(XgError::OutOfBounds)?;
+        if slice >= self.desc.depth_or_array_size || linear_row_pitch < row_bytes {
+            return Err(XgError::OutOfBounds);
+        }
+        let required = (ml.blocks_y as usize - 1).checked_mul(linear_row_pitch)
+            .and_then(|n| n.checked_add(row_bytes)).ok_or(XgError::OutOfBounds)?;
+        if required > linear_src.len() || self.layout.total_bytes > tiled_dst.len() as u64 {
+            return Err(XgError::OutOfBounds);
+        }
         for by in 0..ml.blocks_y {
             for bx in 0..ml.blocks_x {
                 let src_off = (by as usize) * linear_row_pitch + (bx as usize) * bpb_usize;
@@ -307,7 +239,7 @@ impl XgTextureComputer {
         Ok(())
     }
 
-    /// Detile (deswizzle) tiled subresource bytes back into linear D3D12 desktop upload layout.
+    /// Copy rows from the validated linear staging layout (legacy method name).
     pub fn copy_tiled_to_linear(
         &self,
         mip: u16,
@@ -323,6 +255,15 @@ impl XgTextureComputer {
             .ok_or(XgError::InvalidMip(mip))?;
         let (bpb, _, _) = self.desc.format.block_metrics();
         let bpb_usize = bpb as usize;
+        let row_bytes = (ml.blocks_x as usize).checked_mul(bpb_usize).ok_or(XgError::OutOfBounds)?;
+        if slice >= self.desc.depth_or_array_size || linear_row_pitch < row_bytes {
+            return Err(XgError::OutOfBounds);
+        }
+        let required = (ml.blocks_y as usize - 1).checked_mul(linear_row_pitch)
+            .and_then(|n| n.checked_add(row_bytes)).ok_or(XgError::OutOfBounds)?;
+        if required > linear_dst.len() || self.layout.total_bytes > tiled_src.len() as u64 {
+            return Err(XgError::OutOfBounds);
+        }
         for by in 0..ml.blocks_y {
             for bx in 0..ml.blocks_x {
                 let src_off = self.block_byte_offset(mip, bx, by, slice)? as usize;
@@ -338,12 +279,9 @@ impl XgTextureComputer {
     }
 }
 
-fn align_up(value: u64, alignment: u64) -> u64 {
-    if alignment <= 1 {
-        value
-    } else {
-        (value.saturating_add(alignment - 1)) & !(alignment - 1)
-    }
+fn align_up(value: u64, alignment: u64) -> Result<u64, XgError> {
+    value.checked_add(alignment - 1).map(|sum| sum & !(alignment - 1))
+        .ok_or(XgError::OutOfBounds)
 }
 
 /// Interleave lower 16 bits of `x` and `y` into a 32-bit 2D Morton Z-order index.
@@ -360,55 +298,10 @@ fn part1_by1(mut n: u32) -> u32 {
     n
 }
 
-/// C ABI entry points for `xg_xs.dll`.
+/// The private XG console ABI is unresolved. Desktop helpers above use only
+/// project-owned Rust structures and are never installed as console exports.
 pub mod abi {
-    use super::*;
-
-    pub unsafe extern "system" fn xg_suggest_swizzle_mode(
-        width: u32,
-        height: u32,
-        depth: u16,
-        format: u32,
-    ) -> u32 {
-        let fmt = match format {
-            40 => XgFormat::D32Float,
-            71 => XgFormat::Bc1Unorm,
-            77 => XgFormat::Bc3Unorm,
-            98 => XgFormat::Bc7Unorm,
-            _ => XgFormat::R8G8B8A8Unorm,
-        };
-        let desc = XgTextureDesc {
-            width: width.max(1),
-            height: height.max(1),
-            depth_or_array_size: depth.max(1),
-            mip_levels: 1,
-            format: fmt,
-            swizzle_mode: XgSwizzleMode::StandardSwizzle64KB,
-            is_render_target: false,
-            is_depth_stencil: fmt.is_depth(),
-        };
-        suggest_swizzle_mode(&desc) as u32
-    }
-
-    pub unsafe extern "system" fn xg_create_texture_computer(
-        _desc: *const std::ffi::c_void,
-        _out_computer: *mut *mut std::ffi::c_void,
-    ) -> i32 {
-        // Console COM vtable ABI for XGTextureAddressComputer requires Scarlett-specific struct
-        // verification; return E_NOTIMPL on direct raw Xbox binary calls rather than risking ABI corruption.
-        eprintln!(
-            "[gta-vi-native][xg_xs] Direct raw XGCreateTextureComputer COM ABI call returned E_NOTIMPL; use XgTextureComputer Rust API."
-        );
-        0x8000_4001u32 as i32
-    }
-
-    pub fn resolve_symbol(name: &str) -> Option<usize> {
-        match name {
-            "XGSuggestSwizzleMode" => Some(xg_suggest_swizzle_mode as *const () as usize),
-            "XGCreateTextureComputer" => Some(xg_create_texture_computer as *const () as usize),
-            _ => None,
-        }
-    }
+    pub fn resolve_symbol(_name: &str) -> Option<usize> { None }
 }
 
 #[cfg(test)]
@@ -416,20 +309,43 @@ mod tests {
     use super::*;
 
     #[test]
-    fn computes_bc7_mip_chain_and_swizzle_deswizzle_roundtrip() {
+    fn rejects_unverified_swizzles_and_short_rows_before_writing() {
+        let mut desc = XgTextureDesc { width: 8, height: 8, depth_or_array_size: 2, mip_levels: 2,
+            format: XgFormat::R8G8B8A8Unorm, swizzle_mode: XgSwizzleMode::Linear,
+            is_render_target: false, is_depth_stencil: false };
+        for mode in [XgSwizzleMode::StandardSwizzle4KB, XgSwizzleMode::StandardSwizzle64KB,
+            XgSwizzleMode::Displayable64KB, XgSwizzleMode::DepthStencil64KB] {
+            desc.swizzle_mode = mode;
+            assert!(XgTextureComputer::create(desc).is_err());
+        }
+        desc.swizzle_mode = XgSwizzleMode::Linear;
+        let computer = XgTextureComputer::create(desc).unwrap();
+        assert!(computer.block_byte_offset(0, 0, 0, 1).unwrap() > computer.block_byte_offset(1, 0, 0, 0).unwrap());
+        let source = vec![11u8; 8 * 8 * 4];
+        let mut output = vec![99u8; computer.layout().total_bytes as usize];
+        assert_eq!(computer.copy_linear_to_tiled(0, 1, &source, 31, &mut output), Err(XgError::OutOfBounds));
+        assert!(output.iter().all(|&byte| byte == 99));
+        computer.copy_linear_to_tiled(0, 1, &source, 32, &mut output).unwrap();
+        let mut roundtrip = vec![0; source.len()];
+        computer.copy_tiled_to_linear(0, 1, &output, &mut roundtrip, 32).unwrap();
+        assert_eq!(roundtrip, source);
+    }
+
+    #[test]
+    fn computes_bc7_linear_mip_chain_and_roundtrip() {
         let desc = XgTextureDesc {
             width: 64,
             height: 64,
             depth_or_array_size: 1,
             mip_levels: 4,
             format: XgFormat::Bc7Unorm,
-            swizzle_mode: XgSwizzleMode::StandardSwizzle64KB,
+            swizzle_mode: XgSwizzleMode::Linear,
             is_render_target: false,
             is_depth_stencil: false,
         };
         assert_eq!(
             suggest_swizzle_mode(&desc),
-            XgSwizzleMode::StandardSwizzle4KB
+            XgSwizzleMode::Linear
         );
         let comp = XgTextureComputer::create(desc).unwrap();
         assert_eq!(comp.layout().mips.len(), 4);

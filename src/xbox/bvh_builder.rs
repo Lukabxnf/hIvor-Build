@@ -1,17 +1,6 @@
-//! Xbox Ray Tracing BVH Builder (`XboxBvhBuilder.dll`) interface mapped onto
-//! standard DirectX 12 Raytracing (DXR 1.1 `ID3D12Device5` / `ID3D12GraphicsCommandList4`).
-//!
-//! Mirrors all 7 C++ exports from `spec/original-pe.json`:
-//! - `XboxBvhBuilder::XboxBvhBuilder(ID3D12Device11*, bool)`
-//! - `XboxBvhBuilder::~XboxBvhBuilder()`
-//! - `Set64BitMortonCodes(bool)`
-//! - `GetRaytracingAccelerationStructurePrebuildInfo(...)`
-//! - `BuildRaytracingAccelerationStructureBatched2X(...)`
-//! - `CopyRaytracingAccelerationStructure(...)`
-//! - `RehydrateRaytracingAccelerationStructureBatched2X(...)`
-//!
-//! Includes pure-Rust 30-bit & 64-bit 3D Morton encoders and BVH4 AABB hierarchy math for
-//! synthetic tests, plus real DXR command list dispatch on Windows x64.
+//! Desktop DXR helpers and independent CPU spatial-ordering utilities.
+//! These do not implement the private XboxBvhBuilder C++ ABI or decode a console
+//! acceleration-structure stream. GPU allocation sizes come from the device query.
 
 use std::fmt;
 
@@ -98,6 +87,7 @@ pub enum BvhError {
     EmptyBatch,
     InvalidGpuAddress,
     DxrNotSupported,
+    MissingGeometry,
     ProprietaryScarlettBvh4Blob(&'static str),
 }
 
@@ -106,7 +96,8 @@ impl fmt::Display for BvhError {
         match self {
             Self::EmptyBatch => write!(f, "batched BVH build descriptor slice is empty"),
             Self::InvalidGpuAddress => write!(f, "acceleration structure GPU virtual address must be 256-byte aligned and non-zero"),
-            Self::DxrNotSupported => write!(f, "adapter does not support DirectX Raytracing (DXR)"),
+            Self::DxrNotSupported => write!(f, "adapter did not return a usable DXR prebuild size"),
+            Self::MissingGeometry => write!(f, "BLAS prebuild requires actual geometry descriptors"),
             Self::ProprietaryScarlettBvh4Blob(msg) => {
                 write!(f, "proprietary Scarlett offline BVH4 binary format not supported: {msg}")
             }
@@ -152,11 +143,11 @@ fn expand_bits_21(v: u64) -> u64 {
     x
 }
 
-/// Independent implementation of the `XboxBvhBuilder` interface targeting desktop DXR 1.1.
+/// Project-owned helper; its Rust layout is not the XboxBvhBuilder C++ object layout.
 #[derive(Debug, Clone)]
 pub struct XboxBvhBuilder {
     use_64bit_morton_codes: bool,
-    total_batched_builds: u64,
+    validated_descriptors: u64,
     total_copies: u64,
 }
 
@@ -164,7 +155,7 @@ impl XboxBvhBuilder {
     pub fn new(use_64bit_morton_codes: bool) -> Self {
         Self {
             use_64bit_morton_codes,
-            total_batched_builds: 0,
+            validated_descriptors: 0,
             total_copies: 0,
         }
     }
@@ -177,29 +168,7 @@ impl XboxBvhBuilder {
         self.use_64bit_morton_codes
     }
 
-    /// Deterministic conservative DXR/BVH4 memory prebuild calculation (256-byte aligned).
-    pub fn estimate_prebuild_info(&self, req: &BvhPrebuildRequest) -> BvhPrebuildInfo {
-        let count = req.primitive_or_instance_count.max(1) as u64;
-        let per_elem_result = match req.kind {
-            BvhType::BottomLevel => 128u64, // 4-wide BVH internal nodes + triangle leaves
-            BvhType::TopLevel => 96u64,     // Instance descriptors + TLAS nodes
-        };
-        let per_elem_scratch = if self.use_64bit_morton_codes { 96 } else { 64 };
-        let result = align_256(4096 + count * per_elem_result);
-        let scratch = align_256(4096 + count * per_elem_scratch);
-        let update = if req.allow_update {
-            align_256(2048 + count * 32)
-        } else {
-            0
-        };
-        BvhPrebuildInfo {
-            result_data_max_size_bytes: result,
-            scratch_data_size_bytes: scratch,
-            update_scratch_data_size_bytes: update,
-        }
-    }
-
-    /// Validate a batched BVH build submission (mirrors `BuildRaytracingAccelerationStructureBatched2X`).
+    /// Validate addresses only; no command list submission occurs in this function.
     pub fn validate_batch(&mut self, batch: &[BvhBatchedBuildDesc]) -> Result<usize, BvhError> {
         if batch.is_empty() {
             return Err(BvhError::EmptyBatch);
@@ -209,11 +178,13 @@ impl XboxBvhBuilder {
                 || desc.dest_acceleration_structure_va % 256 != 0
                 || desc.scratch_acceleration_structure_va == 0
                 || desc.scratch_acceleration_structure_va % 256 != 0
+                || desc.source_acceleration_structure_va % 256 != 0
+                || desc.dest_acceleration_structure_va == desc.scratch_acceleration_structure_va
             {
                 return Err(BvhError::InvalidGpuAddress);
             }
         }
-        self.total_batched_builds += batch.len() as u64;
+        self.validated_descriptors += batch.len() as u64;
         Ok(batch.len())
     }
 
@@ -248,7 +219,7 @@ impl XboxBvhBuilder {
                 (key, i)
             })
             .collect();
-        indexed.sort_unstable_by_key(|&(k, _)| k);
+        indexed.sort_unstable_by_key(|&(key, index)| (key, index));
         indexed.into_iter().map(|(_, i)| i).collect()
     }
 
@@ -257,15 +228,12 @@ impl XboxBvhBuilder {
         &self,
         stream_header_magic: &[u8; 4],
     ) -> Result<(), BvhError> {
-        // Standard DXR serialized AS header begins with D3D12_SERIALIZED_DATA_RAYTRACING_ACCELERATION_STRUCTURE;
-        // proprietary Scarlett BVH4 blobs cannot be fed directly to desktop GPU hardware without rebuilding from geometry.
-        if stream_header_magic == b"DXRS" {
-            Ok(())
-        } else {
-            Err(BvhError::ProprietaryScarlettBvh4Blob(
-                "offline Scarlett BVH4 binary blobs require geometry-based DXR rebuild on desktop GPUs",
-            ))
-        }
+        let _ = stream_header_magic;
+        // A four-byte marker cannot validate the driver's GUID, serialized header,
+        // structure size or compatibility. No rehydration occurred here.
+        Err(BvhError::ProprietaryScarlettBvh4Blob(
+            "requires authorized geometry or a complete driver-compatible DXR serialized structure",
+        ))
     }
 
     /// Real Windows x64 DXR 1.1 `ID3D12Device5::GetRaytracingAccelerationStructurePrebuildInfo` query.
@@ -274,7 +242,9 @@ impl XboxBvhBuilder {
         &self,
         device5: &windows::Win32::Graphics::Direct3D12::ID3D12Device5,
         req: &BvhPrebuildRequest,
-    ) -> BvhPrebuildInfo {
+    ) -> Result<BvhPrebuildInfo, BvhError> {
+        if req.kind == BvhType::BottomLevel { return Err(BvhError::MissingGeometry); }
+        if req.primitive_or_instance_count == 0 { return Err(BvhError::EmptyBatch); }
         use windows::Win32::Graphics::Direct3D12::{
             D3D12_BUILD_RAYTRACING_ACCELERATION_STRUCTURE_INPUTS, D3D12_ELEMENTS_LAYOUT_ARRAY,
             D3D12_RAYTRACING_ACCELERATION_STRUCTURE_BUILD_FLAG_ALLOW_COMPACTION,
@@ -309,11 +279,38 @@ impl XboxBvhBuilder {
         };
         let mut out = D3D12_RAYTRACING_ACCELERATION_STRUCTURE_PREBUILD_INFO::default();
         unsafe { device5.GetRaytracingAccelerationStructurePrebuildInfo(&inputs, &mut out) };
-        BvhPrebuildInfo {
+        if out.ResultDataMaxSizeInBytes == 0 { return Err(BvhError::DxrNotSupported); }
+        Ok(BvhPrebuildInfo {
             result_data_max_size_bytes: out.ResultDataMaxSizeInBytes,
             scratch_data_size_bytes: out.ScratchDataSizeInBytes,
             update_scratch_data_size_bytes: out.UpdateScratchDataSizeInBytes,
-        }
+        })
+    }
+
+    /// Query BLAS sizes using caller-supplied desktop geometry descriptors. The
+    /// slice remains alive for the complete synchronous device query.
+    #[cfg(all(windows, target_arch = "x86_64"))]
+    pub fn query_dxr_blas_prebuild(
+        &self,
+        device: &windows::Win32::Graphics::Direct3D12::ID3D12Device5,
+        geometries: &[windows::Win32::Graphics::Direct3D12::D3D12_RAYTRACING_GEOMETRY_DESC],
+        flags: windows::Win32::Graphics::Direct3D12::D3D12_RAYTRACING_ACCELERATION_STRUCTURE_BUILD_FLAGS,
+    ) -> Result<BvhPrebuildInfo, BvhError> {
+        use windows::Win32::Graphics::Direct3D12::*;
+        if geometries.is_empty() || geometries.len() > u32::MAX as usize { return Err(BvhError::MissingGeometry); }
+        let inputs = D3D12_BUILD_RAYTRACING_ACCELERATION_STRUCTURE_INPUTS {
+            Type: D3D12_RAYTRACING_ACCELERATION_STRUCTURE_TYPE_BOTTOM_LEVEL,
+            Flags: flags, NumDescs: geometries.len() as u32, DescsLayout: D3D12_ELEMENTS_LAYOUT_ARRAY,
+            Anonymous: D3D12_BUILD_RAYTRACING_ACCELERATION_STRUCTURE_INPUTS_0 { pGeometryDescs: geometries.as_ptr() },
+        };
+        let mut out = D3D12_RAYTRACING_ACCELERATION_STRUCTURE_PREBUILD_INFO::default();
+        unsafe { device.GetRaytracingAccelerationStructurePrebuildInfo(&inputs, &mut out); }
+        if out.ResultDataMaxSizeInBytes == 0 { return Err(BvhError::DxrNotSupported); }
+        Ok(BvhPrebuildInfo {
+            result_data_max_size_bytes: out.ResultDataMaxSizeInBytes,
+            scratch_data_size_bytes: out.ScratchDataSizeInBytes,
+            update_scratch_data_size_bytes: out.UpdateScratchDataSizeInBytes,
+        })
     }
 
     /// Real Windows x64 DXR `CopyRaytracingAccelerationStructure` dispatch on `ID3D12GraphicsCommandList4`.
@@ -340,13 +337,10 @@ impl XboxBvhBuilder {
         Ok(())
     }
 
+    /// Counts validated descriptors and recorded copy commands; neither proves GPU execution.
     pub fn stats(&self) -> (u64, u64) {
-        (self.total_batched_builds, self.total_copies)
+        (self.validated_descriptors, self.total_copies)
     }
-}
-
-fn align_256(v: u64) -> u64 {
-    (v.saturating_add(255)) & !255
 }
 
 #[cfg(test)]
@@ -380,19 +374,9 @@ mod tests {
     }
 
     #[test]
-    fn prebuild_batch_validation_and_rehydration_honesty() {
+    fn batch_address_validation_never_claims_blob_rehydration() {
         let mut builder = XboxBvhBuilder::new(false);
         builder.set_64bit_morton_codes(true);
-        let info = builder.estimate_prebuild_info(&BvhPrebuildRequest {
-            kind: BvhType::BottomLevel,
-            primitive_or_instance_count: 1024,
-            allow_update: true,
-            allow_compaction: true,
-            prefer_fast_trace: true,
-        });
-        assert_eq!(info.result_data_max_size_bytes % 256, 0);
-        assert!(info.update_scratch_data_size_bytes > 0);
-
         let batch = [BvhBatchedBuildDesc {
             kind: BvhType::BottomLevel,
             dest_acceleration_structure_va: 0x1000_0000,
@@ -402,7 +386,7 @@ mod tests {
         }];
         assert_eq!(builder.validate_batch(&batch).unwrap(), 1);
 
-        assert!(builder.rehydrate_scarlett_stream(b"DXRS").is_ok());
+        assert!(builder.rehydrate_scarlett_stream(b"DXRS").is_err());
         assert!(matches!(
             builder.rehydrate_scarlett_stream(b"BVH4"),
             Err(BvhError::ProprietaryScarlettBvh4Blob(_))

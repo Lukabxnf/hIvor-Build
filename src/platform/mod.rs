@@ -12,9 +12,9 @@ use std::time::Instant;
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub enum RunMode {
-    /// Default double-click mode: discover local installation, initialize Windows x64
-    /// DirectX 12 + DirectStorage + XAudio2 + GameInput + WinHTTP services, map/bind
-    /// `game_scarlett_master.exe`, and launch the original engine bootstrap.
+    /// Default double-click mode: discover the installation and check the original
+    /// engine integration contract. Unverified console dependencies are reported
+    /// before any engine entry point or TLS callback can run.
     Launch,
     /// Explicit standalone DirectX 12 window & swap-chain smoke test (never default).
     Dx12Smoke,
@@ -22,7 +22,7 @@ pub enum RunMode {
     SelfTest,
     /// Static PE32+ analysis and import contract audit (cross-platform).
     Inspect,
-    /// Map PE32+ image into virtual memory, relocate, init TLS/SEH, bind IAT (dry-run, no entry exec).
+    /// Diagnostic PE mapping/relocation/IAT inspection. No static TLS or engine execution.
     ProbeLoad,
 }
 
@@ -140,17 +140,17 @@ impl RuntimeConfig {
     }
 
     pub fn usage() -> &'static str {
-        "Usage: gta-vi-native [OPTIONS]\n\
+        "Usage: hIvor [OPTIONS]\n\
          \n\
          Double-clicking hIvor.exe inside the game folder (e.g. C:\\Games\\GTA VI\\)\n\
          automatically runs in 'launch' mode, discovering game_scarlett_master.exe and local\n\
-         9FPR/RDS5 archives, initializing native Windows x64 services, and bootstrapping the engine.\n\
+         9FPR/RDS5 headers and reporting missing engine contracts before any execution.\n\
          \n\
          Options:\n\
            --mode <launch|self-test|inspect|probe-load|dx12-smoke>  Execution mode (default: launch)\n\
            --exe <path>                                             Path to game_scarlett_master.exe\n\
            --game-dir <path>                                        Path to local game installation directory\n\
-           --dry-run                                                Run full launch prep & IAT bind without entry jump\n\
+           --dry-run                                                Inspect/map without TLS callbacks or engine execution\n\
            --no-clean-redist                                        Disable clean official redistributable DLL lookup\n\
            --width <px> / --height <px>                             Window size for dx12-smoke (default: 1280x720)\n\
            --vsync / --no-vsync                                     Toggle VSync / tearing present\n\
@@ -172,9 +172,7 @@ pub fn current_exe_dir() -> PathBuf {
 /// Locate `game_scarlett_master.exe` automatically from `--exe`, `game_dir`, or `exe_dir`.
 pub fn discover_original_engine_exe(config: &RuntimeConfig, game_dir: &std::path::Path) -> Option<PathBuf> {
     if let Some(ref explicit) = config.exe_path {
-        if explicit.is_file() {
-            return Some(explicit.clone());
-        }
+        return explicit.is_file().then(|| explicit.clone());
     }
     let candidates = [
         game_dir.join("game_scarlett_master.exe"),
@@ -193,8 +191,8 @@ pub fn discover_original_engine_exe(config: &RuntimeConfig, game_dir: &std::path
     None
 }
 
-/// Show a native Win32 modal dialog ONLY on Windows when running without an interactive console
-/// (e.g., user double-clicked `hIvor.exe` in Windows Explorer).
+/// Show a native error dialog. The caller chooses interactive use; CLI modes must
+/// not call this function so unattended tests never wait on a modal dialog.
 pub fn show_double_click_notice(title: &str, message: &str, is_error: bool) {
     #[cfg(all(windows, target_arch = "x86_64"))]
     {
@@ -287,29 +285,46 @@ pub struct WindowEvents {
 #[cfg(all(windows, target_arch = "x86_64"))]
 mod win_window {
     use super::WindowEvents;
-    use std::cell::RefCell;
-    use windows::Win32::Foundation::{HWND, LPARAM, LRESULT, RECT, WPARAM};
+    use crate::graphics::settings;
+    use std::cell::Cell;
+    use std::marker::PhantomData;
+    use std::rc::Rc;
+    use windows::Win32::Foundation::{ERROR_CLASS_ALREADY_EXISTS, GetLastError, HWND, LPARAM, LRESULT, RECT, WPARAM};
     use windows::Win32::Graphics::Gdi::HBRUSH;
     use windows::Win32::System::LibraryLoader::GetModuleHandleW;
     use windows::Win32::UI::Input::KeyboardAndMouse::{VK_ESCAPE, VK_F3, VK_F10};
-    use crate::graphics::settings;
     use windows::Win32::UI::WindowsAndMessaging::{
-        AdjustWindowRectEx, AppendMenuW, CreateMenu, CreatePopupMenu,
-        SetMenu, DrawMenuBar, SetWindowTextW, CS_HREDRAW, CS_VREDRAW, CW_USEDEFAULT, CreateWindowExW,
-        DefWindowProcW, DestroyWindow, DispatchMessageW, GetClientRect, IDC_ARROW, LoadCursorW,
-        MSG, PM_REMOVE, PeekMessageW, PostQuitMessage, RegisterClassExW, SW_SHOW, ShowWindow,
-        TranslateMessage, WM_CLOSE, WM_DESTROY, WM_KEYDOWN, WM_COMMAND, WM_QUIT, WM_SIZE,
-        HMENU, MF_POPUP, MF_STRING, SW_HIDE, WS_BORDER, WS_CHILD, WNDCLASSEXW,
+        AdjustWindowRectEx, CS_HREDRAW, CS_VREDRAW, CW_USEDEFAULT, CreateWindowExW,
+        CREATESTRUCTW, DefWindowProcW, DestroyWindow, DispatchMessageW, GetClientRect,
+        GetForegroundWindow, GetWindowLongPtrW, GWLP_USERDATA, IDC_ARROW, LoadCursorW,
+        MSG, PM_REMOVE, PeekMessageW, RegisterClassExW, SetWindowLongPtrW, SW_SHOW, ShowWindow,
+        TranslateMessage, WM_CLOSE, WM_DESTROY, WM_KEYDOWN, WM_NCCREATE, WM_NCDESTROY,
+        WM_QUIT, WM_SIZE, WNDCLASSEXW,
         WS_EX_APPWINDOW, WS_OVERLAPPEDWINDOW,
+        AppendMenuW, CreateMenu, CreatePopupMenu, DestroyMenu, SetMenu, DrawMenuBar, SetWindowTextW,
+        HMENU, MF_POPUP, MF_STRING, SW_HIDE, WS_BORDER, WS_CHILD, WM_COMMAND, WM_SYSKEYDOWN,
     };
     use windows::core::PCWSTR;
 
-    thread_local! {
-        static PENDING_RESIZE: RefCell<Option<(u32, u32)>> = const { RefCell::new(None) };
-        static CLOSE_REQUESTED: RefCell<bool> = const { RefCell::new(false) };
-        static MENU_REQUEST: RefCell<bool> = const { RefCell::new(false) };
-        static PERF_REQUEST: RefCell<bool> = const { RefCell::new(false) };
-        static MENU_COMMAND: RefCell<Option<u16>> = const { RefCell::new(None) };
+    #[derive(Default)]
+    struct WindowState {
+        pending_resize: Cell<Option<(u32, u32)>>,
+        close_requested: Cell<bool>,
+        destroyed: Cell<bool>,
+        menu_request: Cell<bool>,
+        perf_request: Cell<bool>,
+        menu_command: Cell<Option<u16>>,
+    }
+
+    struct OwnedMenu(Option<HMENU>);
+    impl OwnedMenu {
+        fn handle(&self) -> HMENU { self.0.expect("owned menu") }
+        fn release(&mut self) -> HMENU { self.0.take().expect("owned menu") }
+    }
+    impl Drop for OwnedMenu {
+        fn drop(&mut self) {
+            if let Some(menu) = self.0.take() { unsafe { let _ = DestroyMenu(menu); } }
+        }
     }
 
     unsafe extern "system" fn wnd_proc(
@@ -318,54 +333,64 @@ mod win_window {
         wparam: WPARAM,
         lparam: LPARAM,
     ) -> LRESULT {
+        if msg == WM_NCCREATE {
+            let create = unsafe { &*(lparam.0 as *const CREATESTRUCTW) };
+            unsafe { SetWindowLongPtrW(hwnd, GWLP_USERDATA, create.lpCreateParams as isize); }
+        }
+        let state = unsafe { (GetWindowLongPtrW(hwnd, GWLP_USERDATA) as *const WindowState).as_ref() };
+        let Some(state) = state else { return unsafe { DefWindowProcW(hwnd, msg, wparam, lparam) }; };
         match msg {
             WM_SIZE => {
                 let w = (lparam.0 & 0xFFFF) as u32;
                 let h = ((lparam.0 >> 16) & 0xFFFF) as u32;
                 if w > 0 && h > 0 {
-                    PENDING_RESIZE.with(|cell| *cell.borrow_mut() = Some((w, h)));
+                    state.pending_resize.set(Some((w, h)));
                 }
                 LRESULT(0)
             }
-            WM_KEYDOWN => {
+            WM_KEYDOWN | WM_SYSKEYDOWN => {
                 let key = wparam.0 as u16;
                 let repeated = ((lparam.0 >> 30) & 1) != 0;
                 if key == VK_F10.0 {
-                    if !repeated { MENU_REQUEST.with(|v| *v.borrow_mut() = true); }
+                    if !repeated { state.menu_request.set(true); }
                     return LRESULT(0);
                 }
                 if key == VK_F3.0 {
-                    if !repeated { PERF_REQUEST.with(|v| *v.borrow_mut() = true); }
+                    if !repeated { state.perf_request.set(true); }
                     return LRESULT(0);
                 }
                 if key == VK_ESCAPE.0 {
-                    CLOSE_REQUESTED.with(|c| *c.borrow_mut() = true);
-                    unsafe {
-                        let _ = DestroyWindow(hwnd);
-                    }
+                    state.close_requested.set(true);
                     return LRESULT(0);
                 }
                 unsafe { DefWindowProcW(hwnd, msg, wparam, lparam) }
             }
             WM_COMMAND => {
                 let id = (wparam.0 & 0xffff) as u16;
-                if (1001..=1023).contains(&id) {
-                    MENU_COMMAND.with(|v| *v.borrow_mut() = Some(id));
+                // Only menu/accelerator commands; child-control notifications
+                // must not be interpreted as graphics settings.
+                if lparam.0 == 0 && (1001..=1023).contains(&id) {
+                    state.menu_command.set(Some(id));
                     return LRESULT(0);
                 }
                 unsafe { DefWindowProcW(hwnd, msg, wparam, lparam) }
             }
             WM_CLOSE => {
-                CLOSE_REQUESTED.with(|c| *c.borrow_mut() = true);
-                unsafe {
-                    let _ = DestroyWindow(hwnd);
-                }
+                // The owner tears down the renderer before dropping the HWND.
+                state.close_requested.set(true);
                 LRESULT(0)
             }
             WM_DESTROY => {
-                CLOSE_REQUESTED.with(|c| *c.borrow_mut() = true);
-                unsafe { PostQuitMessage(0) };
+                state.close_requested.set(true);
                 LRESULT(0)
+            }
+            WM_NCDESTROY => {
+                state.destroyed.set(true);
+                state.close_requested.set(true);
+                unsafe {
+                    SetWindowLongPtrW(hwnd, GWLP_USERDATA, 0);
+                    DefWindowProcW(hwnd, msg, wparam, lparam)
+                }
             }
             _ => unsafe { DefWindowProcW(hwnd, msg, wparam, lparam) },
         }
@@ -375,6 +400,10 @@ mod win_window {
         hwnd: HWND,
         width: u32,
         height: u32,
+        // Box keeps the WM_NCCREATE/GWLP_USERDATA pointer stable across moves.
+        state: Box<WindowState>,
+        // DestroyWindow and the message queue belong to the creating thread.
+        _same_thread: PhantomData<Rc<()>>,
         graphics_menu: Option<HMENU>,
         graphics_menu_visible: bool,
         perf_label: Option<HWND>,
@@ -382,12 +411,10 @@ mod win_window {
 
     impl NativeWindow {
         pub fn create(title: &str, width: u32, height: u32) -> Result<Self, String> {
-            CLOSE_REQUESTED.with(|c| *c.borrow_mut() = false);
-            PENDING_RESIZE.with(|r| *r.borrow_mut() = None);
-            MENU_REQUEST.with(|r| *r.borrow_mut() = false);
-            PERF_REQUEST.with(|r| *r.borrow_mut() = false);
-            MENU_COMMAND.with(|r| *r.borrow_mut() = None);
-
+            if width == 0 || height == 0 || width > i32::MAX as u32 || height > i32::MAX as u32 {
+                return Err("invalid window dimensions".into());
+            }
+            let state = Box::<WindowState>::default();
             let class_name: Vec<u16> = "GtaViNativeD3D12WindowClass\0".encode_utf16().collect();
             let title_wide: Vec<u16> = title.encode_utf16().chain(std::iter::once(0)).collect();
 
@@ -406,8 +433,8 @@ mod win_window {
                 ..Default::default()
             };
 
-            unsafe {
-                RegisterClassExW(&wc);
+            if unsafe { RegisterClassExW(&wc) } == 0 && unsafe { GetLastError() } != ERROR_CLASS_ALREADY_EXISTS {
+                return Err(format!("RegisterClassExW failed: {}", windows::core::Error::from_win32()));
             }
 
             let mut rect = RECT {
@@ -417,8 +444,11 @@ mod win_window {
                 bottom: height as i32,
             };
             unsafe {
-                let _ = AdjustWindowRectEx(&mut rect, WS_OVERLAPPEDWINDOW, false, WS_EX_APPWINDOW);
+                AdjustWindowRectEx(&mut rect, WS_OVERLAPPEDWINDOW, false, WS_EX_APPWINDOW)
+                    .map_err(|e| format!("AdjustWindowRectEx failed: {e}"))?;
             }
+            let outer_width = rect.right.checked_sub(rect.left).ok_or("window width overflow")?;
+            let outer_height = rect.bottom.checked_sub(rect.top).ok_or("window height overflow")?;
 
             let hwnd = unsafe {
                 CreateWindowExW(
@@ -428,42 +458,39 @@ mod win_window {
                     WS_OVERLAPPEDWINDOW,
                     CW_USEDEFAULT,
                     CW_USEDEFAULT,
-                    rect.right - rect.left,
-                    rect.bottom - rect.top,
+                    outer_width,
+                    outer_height,
                     None,
                     None,
                     Some(hinstance.into()),
-                    None,
+                    Some((&*state as *const WindowState).cast()),
                 )
             }
             .map_err(|e| format!("CreateWindowExW failed: {e}"))?;
 
-            unsafe {
-                let _ = ShowWindow(hwnd, SW_SHOW);
-            }
-
+            // Establish RAII ownership before any later operation can fail.
+            let mut window = Self { hwnd, width, height, state, _same_thread: PhantomData,
+                graphics_menu: None, graphics_menu_visible: false, perf_label: None };
+            unsafe { let _ = ShowWindow(hwnd, SW_SHOW); }
             let mut client = RECT::default();
             unsafe {
-                let _ = GetClientRect(hwnd, &mut client);
+                GetClientRect(hwnd, &mut client).map_err(|e| format!("GetClientRect failed: {e}"))?;
             }
             let actual_w = (client.right - client.left).max(1) as u32;
             let actual_h = (client.bottom - client.top).max(1) as u32;
 
-            Ok(Self {
-                hwnd,
-                width: actual_w,
-                height: actual_h,
-                graphics_menu: None,
-                graphics_menu_visible: false,
-                perf_label: None,
-            })
+            window.width = actual_w;
+            window.height = actual_h;
+            Ok(window)
         }
 
         /// Creates a native Win32 graphics menu owned by this hIvor window.
         /// Press F10 to show or hide it; commands are returned via poll_events.
         pub fn install_graphics_menu(&mut self) -> Result<(), String> {
-            let menu = unsafe { CreateMenu() }.map_err(|e| e.to_string())?;
-            let submenu = unsafe { CreatePopupMenu() }.map_err(|e| e.to_string())?;
+            if self.graphics_menu.is_some() { return Ok(()); }
+            if self.state.destroyed.get() { return Err("window is closed".into()); }
+            let mut menu = OwnedMenu(Some(unsafe { CreateMenu() }.map_err(|e| e.to_string())?));
+            let mut submenu = OwnedMenu(Some(unsafe { CreatePopupMenu() }.map_err(|e| e.to_string())?));
             let items = [
                 (settings::CMD_VSYNC, "VSync (aplicado no D3D12)"),
                 (settings::CMD_FPS_30, "Limite: 30 FPS"),
@@ -480,29 +507,35 @@ mod win_window {
             ];
             for (id, label) in items {
                 let wide: Vec<u16> = label.encode_utf16().chain(std::iter::once(0)).collect();
-                unsafe { AppendMenuW(submenu, MF_STRING, id as usize, PCWSTR(wide.as_ptr())) }
+                unsafe { AppendMenuW(submenu.handle(), MF_STRING, id as usize, PCWSTR(wide.as_ptr())) }
                     .map_err(|e| e.to_string())?;
             }
             let text: Vec<u16> = "Graficos\0".encode_utf16().collect();
-            unsafe { AppendMenuW(menu, MF_POPUP, submenu.0 as usize, PCWSTR(text.as_ptr())) }
+            unsafe { AppendMenuW(menu.handle(), MF_POPUP, submenu.handle().0 as usize, PCWSTR(text.as_ptr())) }
                 .map_err(|e| e.to_string())?;
-            self.graphics_menu = Some(menu);
+            submenu.release(); // Parent menu now owns the popup recursively.
+            self.graphics_menu = Some(menu.release());
             Ok(())
         }
 
         pub fn toggle_graphics_menu(&mut self) -> Result<(), String> {
+            if self.state.destroyed.get() { return Err("window is closed".into()); }
+            if self.graphics_menu.is_none() { self.install_graphics_menu()?; }
             let shown = !self.graphics_menu_visible;
             unsafe {
                 SetMenu(self.hwnd, if shown { self.graphics_menu } else { None })
                     .map_err(|e| e.to_string())?;
+                // SetMenu already transferred attachment ownership, even when
+                // the following redraw fails. Track it before returning.
+                self.graphics_menu_visible = shown;
                 DrawMenuBar(self.hwnd).map_err(|e| e.to_string())?;
             }
-            self.graphics_menu_visible = shown;
             Ok(())
         }
 
         /// F3 performance readout as a real native child HUD over the DX12 image.
         pub fn set_performance_visible(&mut self, visible: bool) -> Result<(), String> {
+            if self.state.destroyed.get() { return Err("window is closed".into()); }
             if visible && self.perf_label.is_none() {
                 let class: Vec<u16> = "STATIC\0".encode_utf16().collect();
                 let text: Vec<u16> = "hIvor: desempenho\0".encode_utf16().collect();
@@ -541,6 +574,10 @@ mod win_window {
             (self.width, self.height)
         }
 
+        pub fn is_active(&self) -> bool {
+            !self.state.destroyed.get() && unsafe { GetForegroundWindow() } == self.hwnd
+        }
+
         pub fn poll_events(&mut self) -> WindowEvents {
             let mut msg = MSG::default();
             let mut should_close = false;
@@ -553,10 +590,10 @@ mod win_window {
                     DispatchMessageW(&msg);
                 }
             }
-            if CLOSE_REQUESTED.with(|c| *c.borrow()) {
+            if self.state.close_requested.get() {
                 should_close = true;
             }
-            let resized = PENDING_RESIZE.with(|r| r.borrow_mut().take());
+            let resized = self.state.pending_resize.take();
             if let Some((w, h)) = resized {
                 self.width = w;
                 self.height = h;
@@ -564,16 +601,27 @@ mod win_window {
             WindowEvents {
                 should_close,
                 resized,
-                graphics_menu_hotkey: MENU_REQUEST.with(|v| v.replace(false)),
-                performance_hotkey: PERF_REQUEST.with(|v| v.replace(false)),
-                graphics_menu_command: MENU_COMMAND.with(|v| v.borrow_mut().take()),
+                graphics_menu_hotkey: self.state.menu_request.replace(false),
+                performance_hotkey: self.state.perf_request.replace(false),
+                graphics_menu_command: self.state.menu_command.take(),
             }
         }
     }
 
     impl Drop for NativeWindow {
         fn drop(&mut self) {
-            if !self.hwnd.0.is_null() {
+            if let Some(menu) = self.graphics_menu.take() {
+                // Attached menus are destroyed by DestroyWindow. A hidden menu
+                // has no HWND owner and must be destroyed explicitly. Detach a
+                // visible menu before releasing it ourselves when possible.
+                let release_menu = if self.state.destroyed.get() {
+                    !self.graphics_menu_visible
+                } else if self.graphics_menu_visible {
+                    unsafe { SetMenu(self.hwnd, None) }.is_ok()
+                } else { true };
+                if release_menu { unsafe { let _ = DestroyMenu(menu); } }
+            }
+            if !self.state.destroyed.get() && !self.hwnd.0.is_null() {
                 unsafe {
                     let _ = DestroyWindow(self.hwnd);
                 }
@@ -631,5 +679,49 @@ mod tests {
         let a = clock.elapsed_secs();
         let b = clock.elapsed_secs();
         assert!(b >= a);
+    }
+
+    #[cfg(all(windows, target_arch = "x86_64"))]
+    #[test]
+    fn windows_keep_independent_events_and_close_after_owner_cleanup() {
+        use windows::Win32::Foundation::{LPARAM, WPARAM};
+        use windows::Win32::UI::Input::KeyboardAndMouse::{VK_F3, VK_F10};
+        use windows::Win32::UI::WindowsAndMessaging::{IsWindow, SendMessageW, WM_CLOSE, WM_SIZE, WM_COMMAND, WM_KEYDOWN, WM_SYSKEYDOWN};
+        let mut first = NativeWindow::create("Native window lifetime test A", 320, 240).unwrap();
+        let mut second = NativeWindow::create("Native window lifetime test B", 320, 240).unwrap();
+        first.poll_events();
+        second.poll_events();
+        second.install_graphics_menu().unwrap();
+        second.install_graphics_menu().unwrap();
+        second.toggle_graphics_menu().unwrap();
+        second.toggle_graphics_menu().unwrap();
+        second.poll_events();
+        unsafe {
+            SendMessageW(first.hwnd(), WM_SIZE, Some(WPARAM(0)), Some(LPARAM((480 << 16) | 640)));
+            SendMessageW(first.hwnd(), WM_SYSKEYDOWN, Some(WPARAM(VK_F10.0 as usize)), None);
+            SendMessageW(first.hwnd(), WM_KEYDOWN, Some(WPARAM(VK_F3.0 as usize)), None);
+            SendMessageW(first.hwnd(), WM_COMMAND, Some(WPARAM(crate::graphics::settings::CMD_FPS_60 as usize)), None);
+            SendMessageW(first.hwnd(), WM_CLOSE, None, None);
+        }
+        let first_events = first.poll_events();
+        assert!(first_events.should_close);
+        assert_eq!(first_events.resized, Some((640, 480)));
+        assert!(first_events.graphics_menu_hotkey);
+        assert!(first_events.performance_hotkey);
+        assert_eq!(first_events.graphics_menu_command, Some(crate::graphics::settings::CMD_FPS_60));
+        let second_events = second.poll_events();
+        assert!(!second_events.should_close);
+        assert_eq!(second_events.resized, None);
+        assert!(!second_events.graphics_menu_hotkey);
+        assert!(!second_events.performance_hotkey);
+        assert_eq!(second_events.graphics_menu_command, None);
+        let first_hwnd = first.hwnd();
+        assert!(unsafe { IsWindow(Some(first_hwnd)) }.as_bool());
+        drop(first);
+        assert!(!unsafe { IsWindow(Some(first_hwnd)) }.as_bool());
+        assert!(!second.poll_events().should_close);
+        drop(second);
+        let mut next = NativeWindow::create("Native window lifetime test C", 320, 240).unwrap();
+        assert!(!next.poll_events().should_close);
     }
 }

@@ -1,19 +1,10 @@
-//! AMD FidelityFX Xbox loader (`amd_fidelityfx_loader_xbox.dll`) bridge modeled directly
-//! after official `reference/sdk/FidelityFX/api/include/ffx_api.h`, `dx12/ffx_api_dx12.h`,
-//! `upscalers/include/ffx_upscale.h`, and `framegeneration/include/ffx_framegeneration.h`.
-//!
-//! Exports all 4 static imports (`ffxCreateContext`, `ffxDestroyContext`, `ffxDispatch`, `ffxQuery`)
-//! plus `ffxConfigure`:
-//! - Recognizes `FFX_API_BACKEND_ID_XBOX (0x02000000)` descriptors in `pNext` chains and translates
-//!   them to `ffxCreateBackendDX12Desc` (`0x00000002`) carrying our shared desktop `ID3D12Device*`.
-//! - Handles `FFX_API_QUERY_DESC_TYPE_GET_VERSIONS` (`4`) and `FFX_API_CONFIGURE_DESC_TYPE_GLOBALDEBUG` (`7`)
-//!   strictly per `reference/sdk/FidelityFX/api/internal/ffx_api.cpp`.
-//! - Dynamically binds a clean verified desktop `amd_fidelityfx_dx12.dll` / `amd_fidelityfx_loader_dx12.dll`
-//!   if present beside the executable, and returns `FFX_API_RETURN_NO_PROVIDER (4)` honestly when absent.
+//! Forwarding of public desktop FidelityFX descriptors to the hash-pinned AMD
+//! loader and upscaler. Private Xbox descriptor layouts are never translated.
+//! The synthetic GPU test creates and dispatches the official FSR 3 provider;
+//! this does not supply original-engine frame resources or prove game integration.
 
 use std::ffi::c_void;
 use std::path::PathBuf;
-use std::sync::atomic::{AtomicUsize, Ordering};
 use std::sync::{Mutex, OnceLock};
 
 // Official return codes (`reference/sdk/FidelityFX/api/include/ffx_api.h`)
@@ -72,13 +63,15 @@ pub struct FfxQueryDescGetVersions {
     pub version_names: *mut *const std::ffi::c_char,
 }
 
-static SHARED_D3D12_DEVICE: AtomicUsize = AtomicUsize::new(0);
-static FFX_SEARCH_DIR: OnceLock<Mutex<Option<PathBuf>>> = OnceLock::new();
-
-/// Register the active desktop `ID3D12Device*` so Xbox backend descriptors can be bridged to DX12.
-pub fn set_shared_d3d12_device(device_ptr: *mut c_void) {
-    SHARED_D3D12_DEVICE.store(device_ptr as usize, Ordering::Release);
+#[repr(C)]
+struct FfxConfigureDescGlobalDebug {
+    header: FfxApiHeader,
+    effect_id: u64,
+    message: Option<unsafe extern "system" fn(u32, *const u16)>,
+    debug_level: u32,
 }
+
+static FFX_SEARCH_DIR: OnceLock<Mutex<Option<PathBuf>>> = OnceLock::new();
 
 pub fn set_search_dir(dir: Option<PathBuf>) {
     let lock = FFX_SEARCH_DIR.get_or_init(|| Mutex::new(None));
@@ -105,6 +98,7 @@ pub fn is_xbox_backend_descriptor(desc_type: u64) -> bool {
 }
 
 #[cfg(all(windows, target_arch = "x86_64"))]
+#[repr(C)]
 struct DesktopFfxProvider {
     create_context: unsafe extern "system" fn(*mut *mut c_void, *mut FfxApiHeader, *const c_void) -> u32,
     destroy_context: unsafe extern "system" fn(*mut *mut c_void, *const c_void) -> u32,
@@ -114,75 +108,169 @@ struct DesktopFfxProvider {
 }
 
 #[cfg(all(windows, target_arch = "x86_64"))]
+const _: [(); 40] = [(); std::mem::size_of::<DesktopFfxProvider>()];
+
+#[cfg(all(windows, target_arch = "x86_64"))]
 static DESKTOP_FFX_PROVIDER: OnceLock<Option<DesktopFfxProvider>> = OnceLock::new();
 
 #[cfg(all(windows, target_arch = "x86_64"))]
+fn verified_ffx_directory() -> Result<PathBuf, String> {
+    use crate::platform::pe::PeImage;
+    let configured = FFX_SEARCH_DIR
+        .get_or_init(|| Mutex::new(None))
+        .lock()
+        .map_err(|_| "FidelityFX search-directory lock is poisoned".to_string())?
+        .clone();
+    let directory = configured.or_else(|| std::env::current_exe().ok()?.parent().map(PathBuf::from))
+        .ok_or_else(|| "Cannot locate the packaged FidelityFX DLL directory".to_string())?
+        .canonicalize().map_err(|e| e.to_string())?;
+    for (name, expected) in [
+        ("amd_fidelityfx_loader_dx12.dll", "e2191d3c0828be45eb8affd4e3ec0378f2293adc345b772a7170edcf3b021ecb"),
+        ("amd_fidelityfx_upscaler_dx12.dll", "aad4fccccb29084a655f9a4f9f613bd22c8c03fb4a0f8840148cc6543b4ccace"),
+    ] {
+        let path = directory.join(name);
+        let (pe, _) = PeImage::from_file(&path).map_err(|e| format!("{name}: {e}"))?;
+        if pe.characteristics & 0x2000 == 0 || !pe.sha256.eq_ignore_ascii_case(expected) {
+            return Err(format!("{name} does not match the pinned official AMD desktop DLL (FidelityFX commit 7539ae8b6568ad29ed78a753404351daf3b5cca7)"));
+        }
+        // The exact hash identifies the official PE including its imports and
+        // exports. This additional check keeps the shared previous-port guard.
+        crate::streaming::verify_dll_independence(&path)?;
+    }
+    Ok(directory)
+}
+
+#[cfg(all(windows, target_arch = "x86_64"))]
 fn desktop_provider() -> Option<&'static DesktopFfxProvider> {
-    DESKTOP_FFX_PROVIDER
-        .get_or_init(|| {
-            use crate::streaming::verify_dll_independence;
-            use windows::Win32::System::LibraryLoader::{
-                GetProcAddress, LOAD_LIBRARY_SEARCH_DEFAULT_DIRS, LOAD_LIBRARY_SEARCH_DLL_LOAD_DIR,
-                LoadLibraryExW,
-            };
-            use windows::core::{PCSTR, PCWSTR};
+    DESKTOP_FFX_PROVIDER.get_or_init(|| {
+        use std::os::windows::ffi::{OsStrExt, OsStringExt};
+        use windows::Win32::Foundation::{FreeLibrary, HMODULE};
+        use windows::Win32::System::LibraryLoader::{
+            GetModuleFileNameW, GetProcAddress, LOAD_LIBRARY_SEARCH_SYSTEM32,
+            LOAD_LIBRARY_SEARCH_DLL_LOAD_DIR, LoadLibraryExW,
+        };
+        use windows::core::{PCSTR, PCWSTR};
 
-            let search_dir = FFX_SEARCH_DIR
-                .get_or_init(|| Mutex::new(None))
-                .lock()
-                .ok()
-                .and_then(|g| g.clone());
-
-            let candidates = [
-                "amd_fidelityfx_loader_dx12.dll",
-                "amd_fidelityfx_dx12.dll",
-                "amd_fidelityfx_upscaler_dx12.dll",
-            ];
-
-            for dll_name in candidates {
-                let mut hmod = None;
-                if let Some(ref dir) = search_dir {
-                    let full = dir.join(dll_name);
-                    if full.is_file() && verify_dll_independence(&full).is_ok() {
-                        let w: Vec<u16> = full
-                            .to_string_lossy()
-                            .encode_utf16()
-                            .chain(std::iter::once(0))
-                            .collect();
-                        hmod = unsafe {
-                            LoadLibraryExW(
-                                PCWSTR(w.as_ptr()),
-                                None,
-                                LOAD_LIBRARY_SEARCH_DLL_LOAD_DIR | LOAD_LIBRARY_SEARCH_DEFAULT_DIRS,
-                            )
-                        }
-                        .ok();
-                    }
-                }
-                if let Some(h) = hmod {
-                    unsafe {
-                        let cc = GetProcAddress(h, PCSTR(c"ffxCreateContext".as_ptr().cast()));
-                        let dc = GetProcAddress(h, PCSTR(c"ffxDestroyContext".as_ptr().cast()));
-                        let cf = GetProcAddress(h, PCSTR(c"ffxConfigure".as_ptr().cast()));
-                        let qr = GetProcAddress(h, PCSTR(c"ffxQuery".as_ptr().cast()));
-                        let dp = GetProcAddress(h, PCSTR(c"ffxDispatch".as_ptr().cast()));
-                        if let (Some(cc), Some(dc), Some(cf), Some(qr), Some(dp)) =
-                            (cc, dc, cf, qr, dp)
-                        {
-                            return Some(DesktopFfxProvider {
-                                create_context: std::mem::transmute(cc),
-                                destroy_context: std::mem::transmute(dc),
-                                configure: std::mem::transmute(cf),
-                                query: std::mem::transmute(qr),
-                                dispatch: std::mem::transmute(dp),
-                            });
-                        }
-                    }
-                }
+        let directory = verified_ffx_directory().ok()?;
+        let load = |name: &str| -> Option<HMODULE> {
+            let path = directory.join(name).canonicalize().ok()?;
+            let wide: Vec<u16> = path.as_os_str().encode_wide().chain(std::iter::once(0)).collect();
+            let module = unsafe { LoadLibraryExW(PCWSTR(wide.as_ptr()), None,
+                LOAD_LIBRARY_SEARCH_DLL_LOAD_DIR | LOAD_LIBRARY_SEARCH_SYSTEM32) }.ok()?;
+            let mut actual = vec![0u16; 32768];
+            let length = unsafe { GetModuleFileNameW(Some(module), &mut actual) } as usize;
+            let loaded_path = (length > 0 && length < actual.len())
+                .then(|| PathBuf::from(std::ffi::OsString::from_wide(&actual[..length])))
+                .and_then(|p| p.canonicalize().ok());
+            if loaded_path.as_ref() != Some(&path) {
+                unsafe { let _ = FreeLibrary(module); }
+                return None;
             }
-            None
-        })
-        .as_ref()
+            Some(module)
+        };
+        // This is the public upscaler API DLL, not a private runtime core.
+        // Loading its verified absolute path first also pins subsequent loader
+        // lookup of that basename to our official module. Both module references
+        // live for the process because any forwarded context can outlive a call.
+        let upscaler = load("amd_fidelityfx_upscaler_dx12.dll")?;
+        let Some(loader) = load("amd_fidelityfx_loader_dx12.dll") else {
+            unsafe { let _ = FreeLibrary(upscaler); }
+            return None;
+        };
+        unsafe {
+            let cc = GetProcAddress(loader, PCSTR(c"ffxCreateContext".as_ptr().cast()));
+            let dc = GetProcAddress(loader, PCSTR(c"ffxDestroyContext".as_ptr().cast()));
+            let cf = GetProcAddress(loader, PCSTR(c"ffxConfigure".as_ptr().cast()));
+            let qr = GetProcAddress(loader, PCSTR(c"ffxQuery".as_ptr().cast()));
+            let dp = GetProcAddress(loader, PCSTR(c"ffxDispatch".as_ptr().cast()));
+            if let (Some(cc), Some(dc), Some(cf), Some(qr), Some(dp)) = (cc, dc, cf, qr, dp) {
+                return Some(DesktopFfxProvider {
+                    create_context: std::mem::transmute(cc),
+                    destroy_context: std::mem::transmute(dc),
+                    configure: std::mem::transmute(cf),
+                    query: std::mem::transmute(qr),
+                    dispatch: std::mem::transmute(dp),
+                });
+            }
+            let _ = FreeLibrary(loader);
+            let _ = FreeLibrary(upscaler);
+        }
+        None
+    }).as_ref()
+}
+
+#[repr(C)]
+#[derive(Debug, Default)]
+pub struct FfxSelfTestReport {
+    pub provider_count: u64,
+    pub provider_version: u64,
+    pub readback_bytes: u64,
+    pub shader_model: u32,
+    pub wave_ops: u32,
+    pub wave_lane_min: u32,
+    pub wave_lane_max: u32,
+    pub context_created: u32,
+    pub dispatches_verified: u32,
+    pub stage: u32,
+    pub ffx_return_code: u32,
+    pub max_absolute_error: f32,
+    reserved: u32,
+}
+
+const _: [(); 64] = [(); std::mem::size_of::<FfxSelfTestReport>()];
+
+/// Creates and dispatches the pinned desktop FSR 3 upscaler with synthetic
+/// resources, then compares completed GPU readback. A missing/failed official
+/// provider is an error, never a successful test or an implicit effect fallback.
+#[cfg(all(windows, target_arch = "x86_64", has_native_sdk_bridge))]
+pub fn self_test_official(device: *mut c_void) -> Result<FfxSelfTestReport, String> {
+    if device.is_null() { return Err("FidelityFX test requires a live desktop D3D12 device".into()); }
+    verified_ffx_directory()?;
+    let provider = desktop_provider().ok_or_else(||
+        "Cannot load the verified AMD FidelityFX loader/upscaler and its five public API exports".to_string())?;
+    unsafe extern "C" {
+        fn gta_ffx_upscale_self_test(device: *mut c_void, functions: *const DesktopFfxProvider,
+            report: *mut FfxSelfTestReport) -> i32;
+    }
+    let mut report = FfxSelfTestReport::default();
+    let hr = unsafe { gta_ffx_upscale_self_test(device, provider, &mut report) };
+    if hr != 0 {
+        return Err(format!("FidelityFX desktop GPU test failed: HRESULT=0x{:08X}, stage={}, ffx={}, providers={}, context={}, verified_frames={}, SM={}.{}, WaveOps={}, lanes={}..{}, max_error={}",
+            hr as u32, report.stage, report.ffx_return_code, report.provider_count, report.context_created,
+            report.dispatches_verified, report.shader_model >> 4, report.shader_model & 15,
+            report.wave_ops != 0, report.wave_lane_min, report.wave_lane_max, report.max_absolute_error));
+    }
+    if report.context_created != 1 || report.dispatches_verified != 2 || report.readback_bytes != 524_288 {
+        return Err(format!("Incomplete FidelityFX desktop GPU validation: {report:?}"));
+    }
+    Ok(report)
+}
+
+/// Validate the caller-owned public chain without modifying any links. A repeated
+/// pointer is a cycle. The traversal cap also prevents unbounded walks across a
+/// malformed chain; its return code is failure, never a truncated successful call.
+unsafe fn validate_desktop_chain(mut header: *const FfxApiHeader) -> Result<(), u32> {
+    let mut seen = [std::ptr::null(); 64];
+    let mut count = 0usize;
+    while !header.is_null() {
+        if count == seen.len() || seen[..count].contains(&header) {
+            return Err(FFX_API_RETURN_ERROR_PARAMETER);
+        }
+        let descriptor = unsafe { &*header };
+        if descriptor.desc_type & FFX_API_BACKEND_MASK != FFX_API_BACKEND_ID_DX12 {
+            return Err(FFX_API_RETURN_ERROR_UNKNOWN_DESCTYPE);
+        }
+        let effect = descriptor.desc_type & FFX_API_EFFECT_MASK;
+        if effect != 0 && effect != FFX_API_EFFECT_ID_UPSCALE {
+            // This package intentionally contains only the upscaler runtime.
+            // Do not let the generic loader discover an unverified effect DLL.
+            return Err(FFX_API_RETURN_NO_PROVIDER);
+        }
+        seen[count] = header;
+        count += 1;
+        header = descriptor.next;
+    }
+    Ok(())
 }
 
 /// C ABI entry points for `amd_fidelityfx_loader_xbox.dll`.
@@ -199,50 +287,12 @@ pub mod abi {
         }
         unsafe { *context = std::ptr::null_mut() };
 
-        let desc_type = unsafe { (*desc).desc_type };
+        if let Err(code) = unsafe { validate_desktop_chain(desc) } { return code; }
         #[cfg(all(windows, target_arch = "x86_64"))]
         if let Some(provider) = desktop_provider() {
-            // Walk descriptor chain: if an Xbox backend descriptor is present (or no DX12 backend),
-            // chain an official ffxCreateBackendDX12Desc with our desktop ID3D12Device*.
-            let dev_ptr = SHARED_D3D12_DEVICE.load(Ordering::Acquire) as *mut c_void;
-            let mut has_dx12_backend = false;
-            let mut tail = desc;
-            let mut depth = 0usize;
-            while !tail.is_null() && depth < 32 {
-                let t = unsafe { (*tail).desc_type };
-                if t == FFX_API_CREATE_CONTEXT_DESC_TYPE_BACKEND_DX12 {
-                    has_dx12_backend = true;
-                }
-                let next = unsafe { (*tail).next };
-                if next.is_null() {
-                    break;
-                }
-                tail = next;
-                depth += 1;
-            }
-
-            if !has_dx12_backend && !dev_ptr.is_null() && !tail.is_null() {
-                let mut dx12_backend = FfxCreateBackendDX12Desc {
-                    header: FfxApiHeader {
-                        desc_type: FFX_API_CREATE_CONTEXT_DESC_TYPE_BACKEND_DX12,
-                        next: std::ptr::null_mut(),
-                    },
-                    device: dev_ptr,
-                };
-                unsafe { (*tail).next = &mut dx12_backend.header };
-                let rc = unsafe { (provider.create_context)(context, desc, mem_cb) };
-                unsafe { (*tail).next = std::ptr::null_mut() };
-                return rc;
-            }
             return unsafe { (provider.create_context)(context, desc, mem_cb) };
         }
-
         let _ = mem_cb;
-        eprintln!(
-            "[gta-vi-native][FFX] ffxCreateContext(type=0x{desc_type:08X}, effect={}, xbox_backend={}) -> NO_PROVIDER (clean desktop amd_fidelityfx_loader_dx12.dll not present)",
-            effect_name_from_desc(desc_type),
-            is_xbox_backend_descriptor(desc_type)
-        );
         FFX_API_RETURN_NO_PROVIDER
     }
 
@@ -262,8 +312,8 @@ pub mod abi {
             return unsafe { (provider.destroy_context)(context, mem_cb) };
         }
         let _ = mem_cb;
-        unsafe { *context = std::ptr::null_mut() };
-        FFX_API_RETURN_OK
+        // An unknown live context is not ours to destroy or null out.
+        FFX_API_RETURN_NO_PROVIDER
     }
 
     pub unsafe extern "system" fn ffx_configure(
@@ -273,12 +323,17 @@ pub mod abi {
         if desc.is_null() {
             return FFX_API_RETURN_ERROR_PARAMETER;
         }
+        if let Err(code) = unsafe { validate_desktop_chain(desc) } { return code; }
         let desc_type = unsafe { (*desc).desc_type };
-        if desc_type == FFX_API_CONFIGURE_DESC_TYPE_GLOBALDEBUG {
-            return FFX_API_RETURN_OK;
-        }
-        if context.is_null() || unsafe { (*context).is_null() } {
+        if desc_type != FFX_API_CONFIGURE_DESC_TYPE_GLOBALDEBUG
+            && (context.is_null() || unsafe { (*context).is_null() }) {
             return FFX_API_RETURN_ERROR_PARAMETER;
+        }
+        if desc_type == FFX_API_CONFIGURE_DESC_TYPE_GLOBALDEBUG {
+            let debug = unsafe { &*desc.cast::<FfxConfigureDescGlobalDebug>() };
+            if debug.effect_id != FFX_API_EFFECT_ID_UPSCALE {
+                return FFX_API_RETURN_NO_PROVIDER;
+            }
         }
         #[cfg(all(windows, target_arch = "x86_64"))]
         if let Some(provider) = desktop_provider() {
@@ -294,6 +349,7 @@ pub mod abi {
         if context.is_null() || desc.is_null() || unsafe { (*context).is_null() } {
             return FFX_API_RETURN_ERROR_PARAMETER;
         }
+        if let Err(code) = unsafe { validate_desktop_chain(desc) } { return code; }
         #[cfg(all(windows, target_arch = "x86_64"))]
         if let Some(provider) = desktop_provider() {
             return unsafe { (provider.dispatch)(context, desc) };
@@ -308,6 +364,20 @@ pub mod abi {
         if desc.is_null() {
             return FFX_API_RETURN_ERROR_PARAMETER;
         }
+        if let Err(code) = unsafe { validate_desktop_chain(desc) } { return code; }
+        let desc_type = unsafe { (*desc).desc_type };
+        if context.is_null() && desc_type == FFX_API_QUERY_DESC_TYPE_GET_VERSIONS {
+            let query = unsafe { &mut *desc.cast::<FfxQueryDescGetVersions>() };
+            let effect = (query.create_desc_type & FFX_API_EFFECT_MASK) >> 16;
+            if !(1..=6).contains(&effect) || query.create_desc_type & FFX_API_BACKEND_MASK != FFX_API_BACKEND_ID_DX12 {
+                if !query.output_count.is_null() { unsafe { *query.output_count = 0; } }
+                return FFX_API_RETURN_ERROR_PARAMETER;
+            }
+            if effect != 1 {
+                if !query.output_count.is_null() { unsafe { *query.output_count = 0; } }
+                return FFX_API_RETURN_OK;
+            }
+        }
         #[cfg(all(windows, target_arch = "x86_64"))]
         if let Some(provider) = desktop_provider() {
             return unsafe { (provider.query)(context, desc) };
@@ -315,13 +385,15 @@ pub mod abi {
 
         // Matches official `ffx_api.cpp:121-145`: when context == nullptr and query is GET_VERSIONS,
         // return OK with outputCount = 0 so the engine cleanly sees 0 available FSR providers.
-        let desc_type = unsafe { (*desc).desc_type };
         if context.is_null() && desc_type == FFX_API_QUERY_DESC_TYPE_GET_VERSIONS {
             let q = desc.cast::<FfxQueryDescGetVersions>();
             unsafe {
                 if !(*q).output_count.is_null() {
                     *(*q).output_count = 0;
                 }
+                // Public ffx_api.cpp accepts effect indices 1..=FFX_API_EFFECT_COUNT.
+                let effect = ((*q).create_desc_type & FFX_API_EFFECT_MASK) >> 16;
+                if !(1..=6).contains(&effect) { return FFX_API_RETURN_ERROR_PARAMETER; }
             }
             return FFX_API_RETURN_OK;
         }
@@ -343,6 +415,23 @@ pub mod abi {
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[test]
+    fn rejects_cycles_and_console_descriptors_without_mutating_links() {
+        let mut first = FfxApiHeader { desc_type: FFX_API_EFFECT_ID_UPSCALE, next: std::ptr::null_mut() };
+        let first_pointer = &mut first as *mut FfxApiHeader;
+        first.next = first_pointer;
+        let mut context = std::ptr::null_mut();
+        assert_eq!(unsafe { abi::ffx_create_context(&mut context, &mut first, std::ptr::null()) }, FFX_API_RETURN_ERROR_PARAMETER);
+        assert_eq!(first.next, first_pointer);
+        first.next = std::ptr::null_mut();
+        first.desc_type = FFX_API_BACKEND_ID_XBOX | 2;
+        assert_eq!(unsafe { abi::ffx_create_context(&mut context, &mut first, std::ptr::null()) }, FFX_API_RETURN_ERROR_UNKNOWN_DESCTYPE);
+        assert!(context.is_null());
+        first.desc_type = FFX_API_EFFECT_ID_FRAMEGENERATION;
+        assert_eq!(unsafe { abi::ffx_create_context(&mut context, &mut first, std::ptr::null()) }, FFX_API_RETURN_NO_PROVIDER);
+        assert!(context.is_null());
+    }
 
     #[test]
     fn ffx_abi_structs_and_queries_match_official_sdk() {

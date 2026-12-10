@@ -1,15 +1,13 @@
-//! Provenance-verified `Bink2Scarlett.dll` video compatibility probe (23 symbols).
-//!
-//! Explicitly refuses to load any local `bink2w64.dll` that imports forbidden third-party
-//! port runtimes (`gta6_runtime.dll`, `gta6_native.exe`, `larp.dll`). Only a verified clean,
-//! unmodified official RAD Game Tools `bink2w64.dll` may be bound for video decoding.
+//! Static dependency screening for a possible licensed desktop Bink decoder.
+//! Passing the PE import screen does not establish vendor authenticity, licensing,
+//! console ABI equivalence or a working video path. No decoder is loaded here.
 
 use crate::streaming::verify_dll_independence;
 use std::path::{Path, PathBuf};
 
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub enum Bink2ProbeStatus {
-    CleanRedistributableFound(PathBuf),
+    IndependentCandidateFound(PathBuf),
     RejectedTainted { path: PathBuf, reason: String },
     Missing,
 }
@@ -20,7 +18,7 @@ pub fn probe_clean_bink2(search_dirs: &[&Path]) -> Bink2ProbeStatus {
         let candidate = dir.join("bink2w64.dll");
         if candidate.is_file() {
             return match verify_dll_independence(&candidate) {
-                Ok(()) => Bink2ProbeStatus::CleanRedistributableFound(candidate),
+                Ok(()) => Bink2ProbeStatus::IndependentCandidateFound(candidate),
                 Err(reason) => Bink2ProbeStatus::RejectedTainted {
                     path: candidate,
                     reason,

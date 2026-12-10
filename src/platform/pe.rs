@@ -114,6 +114,7 @@ pub struct ExportSymbol {
     pub name: String,
     pub ordinal: u32,
     pub rva: u32,
+    pub forwarder: Option<String>,
 }
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
@@ -158,6 +159,7 @@ pub struct PeImage {
     pub directories: [DataDirectory; 16],
     pub sections: Vec<SectionHeader>,
     pub imports: Vec<ImportModule>,
+    pub delay_imports: Vec<ImportModule>,
     pub exports: Vec<ExportSymbol>,
     pub relocations: Vec<RelocationEntry>,
     pub exception_entry_count: usize,
@@ -227,7 +229,20 @@ impl PeImage {
         let subsystem = read_u16(data, opt + 68)?;
         let dll_characteristics = read_u16(data, opt + 70)?;
         let dir_count_raw = read_u32(data, opt + 108)? as usize;
-        let dir_count = dir_count_raw.min((opt_size - 112) / 8).min(16);
+        if dir_count_raw > (opt_size - 112) / 8 {
+            return Err(PeError::InvalidStructure("data directories exceed optional header".into()));
+        }
+        let dir_count = dir_count_raw.min(16);
+        if !section_alignment.is_power_of_two() || !file_alignment.is_power_of_two()
+            || section_alignment < file_alignment
+            || (section_alignment < 4096 && file_alignment != section_alignment)
+            || (section_alignment >= 4096 && !(512..=65536).contains(&file_alignment))
+            || image_size == 0 || image_size % section_alignment != 0
+            || header_size == 0 || header_size > image_size || header_size as usize > data.len()
+            || header_size % file_alignment != 0
+        {
+            return Err(PeError::InvalidStructure("invalid PE image/header sizes or alignments".into()));
+        }
 
         let mut directories = [DataDirectory::default(); 16];
         for (i, dir) in directories.iter_mut().enumerate().take(dir_count) {
@@ -237,7 +252,7 @@ impl PeImage {
         }
 
         let sec_table = opt + opt_size;
-        if sec_table + section_count * 40 > data.len() {
+        if sec_table + section_count * 40 > data.len() || sec_table + section_count * 40 > header_size as usize {
             return Err(PeError::Truncated("section table"));
         }
         let mut sections = Vec::with_capacity(section_count);
@@ -256,6 +271,15 @@ impl PeImage {
                     "section '{name}' extends past EOF"
                 )));
             }
+            let mapped_size = virtual_size.max(raw_size);
+            if mapped_size > 0 && (rva < header_size || rva % section_alignment != 0
+                || rva.checked_add(mapped_size).is_none_or(|end| end > image_size))
+            {
+                return Err(PeError::InvalidStructure(format!("section '{name}' has invalid virtual extent")));
+            }
+            if raw_size > 0 && (raw_offset < header_size || raw_offset % file_alignment != 0) {
+                return Err(PeError::InvalidStructure(format!("section '{name}' has invalid file extent")));
+            }
             sections.push(SectionHeader {
                 name,
                 virtual_size,
@@ -266,10 +290,59 @@ impl PeImage {
             });
         }
 
+        for (i, a) in sections.iter().enumerate() {
+            for b in &sections[i + 1..] {
+                if a.mapped_size() > 0 && b.mapped_size() > 0
+                    && (a.rva as u64) < b.rva as u64 + b.mapped_size() as u64
+                    && (b.rva as u64) < a.rva as u64 + a.mapped_size() as u64
+                {
+                    return Err(PeError::InvalidStructure("overlapping virtual sections".into()));
+                }
+                if a.raw_size > 0 && b.raw_size > 0
+                    && (a.raw_offset as u64) < b.raw_offset as u64 + b.raw_size as u64
+                    && (b.raw_offset as u64) < a.raw_offset as u64 + a.raw_size as u64
+                {
+                    return Err(PeError::InvalidStructure("overlapping file sections".into()));
+                }
+            }
+        }
+        for (i, dir) in directories.iter().enumerate() {
+            if dir.rva == 0 && dir.size == 0 { continue; }
+            if dir.rva == 0 || (dir.size == 0 && i != 8) {
+                return Err(PeError::InvalidStructure(format!("incomplete data directory {i}")));
+            }
+            let limit = if i == 4 { data.len() as u64 } else { image_size as u64 };
+            if dir.rva as u64 + dir.size as u64 > limit {
+                return Err(PeError::InvalidStructure(format!("data directory {i} exceeds image/file")));
+            }
+        }
+        if entry_rva != 0 && !sections.iter().any(|sec| sec.is_executable()
+            && entry_rva >= sec.rva && entry_rva - sec.rva < sec.mapped_size())
+        {
+            return Err(PeError::InvalidStructure("entry point is outside executable sections".into()));
+        }
         let imports = parse_imports(data, header_size, &sections, directories[1])?;
+        let delay_imports = parse_delay_imports(data, header_size, &sections, directories[13])?;
+        for module in imports.iter().chain(&delay_imports) {
+            if module.dll.is_empty() || module.dll.contains(['/', '\\', ':']) {
+                return Err(PeError::InvalidStructure("import DLL must be a base name, not a path".into()));
+            }
+            for sym in &module.symbols {
+                if sym.iat_rva().checked_add(8).is_none_or(|end| end > image_size)
+                    || !sections.iter().any(|sec| sym.iat_rva() >= sec.rva
+                        && (sym.iat_rva() as u64 + 8) <= sec.rva as u64 + sec.mapped_size() as u64)
+                {
+                    return Err(PeError::InvalidStructure("IAT slot is outside mapped sections".into()));
+                }
+            }
+        }
         let exports = parse_exports(data, header_size, &sections, directories[0])?;
         let relocations = parse_relocations(data, header_size, &sections, directories[5])?;
         let exception_entry_count = if directories[3].rva != 0 {
+            if directories[3].size % 12 != 0 {
+                return Err(PeError::InvalidStructure("partial x64 runtime function entry".into()));
+            }
+            rva_to_offset(header_size, &sections, directories[3].rva, directories[3].size as usize, data.len())?;
             (directories[3].size as usize) / 12
         } else {
             0
@@ -294,6 +367,7 @@ impl PeImage {
             directories,
             sections,
             imports,
+            delay_imports,
             exports,
             relocations,
             exception_entry_count,
@@ -301,8 +375,12 @@ impl PeImage {
         })
     }
 
+    pub fn all_imports(&self) -> impl Iterator<Item = &ImportModule> {
+        self.imports.iter().chain(self.delay_imports.iter())
+    }
+
     pub fn import_symbol_count(&self) -> usize {
-        self.imports.iter().map(|m| m.symbols.len()).sum()
+        self.all_imports().map(|m| m.symbols.len()).sum()
     }
 
     pub fn matches_original_scarlett_hash(&self) -> bool {
@@ -388,87 +466,106 @@ fn rva_to_offset(
     Err(PeError::InvalidRva(rva))
 }
 
+fn add_rva(rva: u32, offset: u32) -> Result<u32, PeError> {
+    rva.checked_add(offset).ok_or_else(|| PeError::InvalidStructure("RVA arithmetic overflow".into()))
+}
+
 fn read_cstr_at_rva(
-    data: &[u8],
-    header_size: u32,
-    sections: &[SectionHeader],
-    rva: u32,
+    data: &[u8], header_size: u32, sections: &[SectionHeader], rva: u32,
 ) -> Result<String, PeError> {
     let off = rva_to_offset(header_size, sections, rva, 1, data.len())?;
-    let max_end = (off + 8192).min(data.len());
-    let slice = &data[off..max_end];
-    let nul = slice
-        .iter()
-        .position(|&b| b == 0)
+    let remaining = if rva < header_size {
+        (header_size - rva) as usize
+    } else {
+        sections.iter().find_map(|sec| {
+            rva.checked_sub(sec.rva).filter(|&rel| rel < sec.raw_size)
+                .map(|rel| (sec.raw_size - rel) as usize)
+        }).ok_or(PeError::InvalidRva(rva))?
+    };
+    let end = off.checked_add(remaining).filter(|&end| end <= data.len()).ok_or(PeError::InvalidRva(rva))?;
+    let slice = &data[off..end];
+    let nul = slice.iter().position(|&b| b == 0)
         .ok_or_else(|| PeError::InvalidStructure(format!("unterminated string at RVA 0x{rva:X}")))?;
-    Ok(String::from_utf8_lossy(&slice[..nul]).into_owned())
+    let bytes = &slice[..nul];
+    if !bytes.is_ascii() {
+        return Err(PeError::InvalidStructure("non-ASCII PE import/export name".into()));
+    }
+    Ok(String::from_utf8(bytes.to_vec()).expect("ASCII was validated"))
+}
+
+fn parse_thunks(
+    data: &[u8], header_size: u32, sections: &[SectionHeader], lookup: u32, iat: u32,
+) -> Result<Vec<ImportSymbol>, PeError> {
+    if lookup == 0 || iat == 0 { return Err(PeError::InvalidStructure("missing import thunk table".into())); }
+    let mut symbols = Vec::new();
+    // The file bounds the possible entries. Every slot is independently range checked.
+    for j in 0..=data.len() / 8 {
+        let displacement = u32::try_from(j.checked_mul(8).ok_or(PeError::InvalidRva(lookup))?)
+            .map_err(|_| PeError::InvalidRva(lookup))?;
+        let off = rva_to_offset(header_size, sections, add_rva(lookup, displacement)?, 8, data.len())?;
+        let thunk = read_u64(data, off)?;
+        if thunk == 0 { return Ok(symbols); }
+        let iat_rva = add_rva(iat, displacement)?;
+        if thunk & (1u64 << 63) != 0 {
+            if thunk & 0x7fff_ffff_ffff_0000 != 0 {
+                return Err(PeError::InvalidStructure("invalid ordinal thunk reserved bits".into()));
+            }
+            symbols.push(ImportSymbol::Ordinal { ordinal: thunk as u16, iat_rva });
+        } else {
+            let name_rva = u32::try_from(thunk).map_err(|_| PeError::InvalidStructure("invalid import name RVA".into()))?;
+            rva_to_offset(header_size, sections, name_rva, 2, data.len())?;
+            let name = read_cstr_at_rva(data, header_size, sections, add_rva(name_rva, 2)?)?;
+            if name.is_empty() { return Err(PeError::InvalidStructure("empty import name".into())); }
+            symbols.push(ImportSymbol::Named { name, iat_rva });
+        }
+    }
+    Err(PeError::InvalidStructure("unterminated import thunk table".into()))
 }
 
 fn parse_imports(
-    data: &[u8],
-    header_size: u32,
-    sections: &[SectionHeader],
-    dir: DataDirectory,
+    data: &[u8], header_size: u32, sections: &[SectionHeader], dir: DataDirectory,
 ) -> Result<Vec<ImportModule>, PeError> {
-    if dir.rva == 0 || dir.size < 20 {
-        return Ok(Vec::new());
-    }
+    if dir.rva == 0 && dir.size == 0 { return Ok(Vec::new()); }
+    if dir.size < 20 { return Err(PeError::InvalidStructure("partial import descriptor".into())); }
+    rva_to_offset(header_size, sections, dir.rva, dir.size as usize, data.len())?;
     let mut modules = Vec::new();
-    let max_desc = (dir.size / 20) as usize;
-    let mut terminated = false;
-    for i in 0..max_desc {
-        let desc_rva = dir.rva + (i as u32) * 20;
-        let off = rva_to_offset(header_size, sections, desc_rva, 20, data.len())?;
+    for i in 0..dir.size / 20 {
+        let off = rva_to_offset(header_size, sections, add_rva(dir.rva, i * 20)?, 20, data.len())?;
+        if data[off..off + 20].iter().all(|&b| b == 0) { return Ok(modules); }
         let oft = read_u32(data, off)?;
-        let ts = read_u32(data, off + 4)?;
-        let fw = read_u32(data, off + 8)?;
-        let name_rva = read_u32(data, off + 12)?;
         let ft = read_u32(data, off + 16)?;
-        if oft == 0 && ts == 0 && fw == 0 && name_rva == 0 && ft == 0 {
-            terminated = true;
-            break;
-        }
-        let dll = read_cstr_at_rva(data, header_size, sections, name_rva)?;
-        let lookup_base = if oft != 0 { oft } else { ft };
-        let iat_base = ft;
-        let mut symbols = Vec::new();
-        for j in 0..65536u32 {
-            let thunk_rva = lookup_base + j * 8;
-            let thunk_off = rva_to_offset(header_size, sections, thunk_rva, 8, data.len())?;
-            let thunk = read_u64(data, thunk_off)?;
-            if thunk == 0 {
-                break;
-            }
-            let iat_rva = iat_base + j * 8;
-            if (thunk & (1u64 << 63)) != 0 {
-                symbols.push(ImportSymbol::Ordinal {
-                    ordinal: (thunk & 0xFFFF) as u16,
-                    iat_rva,
-                });
-            } else {
-                let name = read_cstr_at_rva(data, header_size, sections, (thunk as u32) + 2)?;
-                symbols.push(ImportSymbol::Named { name, iat_rva });
-            }
-        }
+        let dll = read_cstr_at_rva(data, header_size, sections, read_u32(data, off + 12)?)?;
+        let symbols = parse_thunks(data, header_size, sections, if oft == 0 { ft } else { oft }, ft)?;
         modules.push(ImportModule { dll, symbols });
     }
-    if !terminated && !modules.is_empty() {
-        return Err(PeError::InvalidStructure(
-            "import descriptor table was not null-terminated".to_string(),
-        ));
+    Err(PeError::InvalidStructure("unterminated import descriptor table".into()))
+}
+
+fn parse_delay_imports(
+    data: &[u8], header_size: u32, sections: &[SectionHeader], dir: DataDirectory,
+) -> Result<Vec<ImportModule>, PeError> {
+    if dir.rva == 0 && dir.size == 0 { return Ok(Vec::new()); }
+    if dir.size < 32 { return Err(PeError::InvalidStructure("partial delay import descriptor".into())); }
+    rva_to_offset(header_size, sections, dir.rva, dir.size as usize, data.len())?;
+    let mut modules = Vec::new();
+    for i in 0..dir.size / 32 {
+        let off = rva_to_offset(header_size, sections, add_rva(dir.rva, i * 32)?, 32, data.len())?;
+        if data[off..off + 32].iter().all(|&b| b == 0) { return Ok(modules); }
+        if read_u32(data, off)? != 1 {
+            return Err(PeError::UnsupportedFormat("PE32+ delay imports require RVA attributes (dlattrRva)".into()));
+        }
+        let dll = read_cstr_at_rva(data, header_size, sections, read_u32(data, off + 4)?)?;
+        let symbols = parse_thunks(data, header_size, sections, read_u32(data, off + 16)?, read_u32(data, off + 12)?)?;
+        modules.push(ImportModule { dll, symbols });
     }
-    Ok(modules)
+    Err(PeError::InvalidStructure("unterminated delay import descriptor table".into()))
 }
 
 fn parse_exports(
-    data: &[u8],
-    header_size: u32,
-    sections: &[SectionHeader],
-    dir: DataDirectory,
+    data: &[u8], header_size: u32, sections: &[SectionHeader], dir: DataDirectory,
 ) -> Result<Vec<ExportSymbol>, PeError> {
-    if dir.rva == 0 || dir.size < 40 {
-        return Ok(Vec::new());
-    }
+    if dir.rva == 0 && dir.size == 0 { return Ok(Vec::new()); }
+    if dir.size < 40 { return Err(PeError::InvalidStructure("partial export directory".into())); }
     let off = rva_to_offset(header_size, sections, dir.rva, 40, data.len())?;
     let ordinal_base = read_u32(data, off + 16)?;
     let num_functions = read_u32(data, off + 20)?;
@@ -476,73 +573,60 @@ fn parse_exports(
     let funcs_rva = read_u32(data, off + 28)?;
     let names_rva = read_u32(data, off + 32)?;
     let ords_rva = read_u32(data, off + 36)?;
-
-    let mut exports = Vec::with_capacity(num_names as usize);
+    if num_names as usize > data.len() / 2 || num_functions as usize > data.len() / 4 {
+        return Err(PeError::InvalidStructure("export counts exceed function table/file".into()));
+    }
+    let mut names = std::collections::BTreeMap::new();
     for i in 0..num_names {
-        let name_ptr_off = rva_to_offset(header_size, sections, names_rva + i * 4, 4, data.len())?;
-        let name_rva = read_u32(data, name_ptr_off)?;
-        let ord_off = rva_to_offset(header_size, sections, ords_rva + i * 2, 2, data.len())?;
-        let ord_index = read_u16(data, ord_off)? as u32;
-        if ord_index >= num_functions {
-            return Err(PeError::InvalidStructure(format!(
-                "export ordinal index {ord_index} out of range ({num_functions})"
-            )));
-        }
-        let func_off =
-            rva_to_offset(header_size, sections, funcs_rva + ord_index * 4, 4, data.len())?;
-        let func_rva = read_u32(data, func_off)?;
-        let name = read_cstr_at_rva(data, header_size, sections, name_rva)?;
-        exports.push(ExportSymbol {
-            name,
-            ordinal: ordinal_base + ord_index,
-            rva: func_rva,
-        });
+        let n = rva_to_offset(header_size, sections, add_rva(names_rva, i * 4)?, 4, data.len())?;
+        let o = rva_to_offset(header_size, sections, add_rva(ords_rva, i * 2)?, 2, data.len())?;
+        let ordinal_index = read_u16(data, o)? as u32;
+        if ordinal_index >= num_functions { return Err(PeError::InvalidStructure("export ordinal index out of range".into())); }
+        let name = read_cstr_at_rva(data, header_size, sections, read_u32(data, n)?)?;
+        names.entry(ordinal_index).or_insert_with(Vec::new).push(name);
+    }
+    let mut exports = Vec::new();
+    let dir_end = add_rva(dir.rva, dir.size)?;
+    for i in 0..num_functions {
+        let f = rva_to_offset(header_size, sections, add_rva(funcs_rva, i * 4)?, 4, data.len())?;
+        let rva = read_u32(data, f)?;
+        if rva == 0 { continue; }
+        let ordinal = ordinal_base.checked_add(i).ok_or_else(|| PeError::InvalidStructure("export ordinal overflow".into()))?;
+        let forwarder = if rva >= dir.rva && rva < dir_end {
+            let name = read_cstr_at_rva(data, header_size, sections, rva)?;
+            if rva as u64 + name.len() as u64 + 1 > dir_end as u64 || !name.contains('.') {
+                return Err(PeError::InvalidStructure("invalid export forwarder".into()));
+            }
+            Some(name)
+        } else { None };
+        let export_names = names.remove(&i).unwrap_or_else(|| vec![String::new()]);
+        for name in export_names { exports.push(ExportSymbol { name, ordinal, rva, forwarder: forwarder.clone() }); }
     }
     Ok(exports)
 }
 
 fn parse_relocations(
-    data: &[u8],
-    header_size: u32,
-    sections: &[SectionHeader],
-    dir: DataDirectory,
+    data: &[u8], header_size: u32, sections: &[SectionHeader], dir: DataDirectory,
 ) -> Result<Vec<RelocationEntry>, PeError> {
-    if dir.rva == 0 || dir.size < 8 {
-        return Ok(Vec::new());
-    }
+    if dir.rva == 0 && dir.size == 0 { return Ok(Vec::new()); }
     let mut relocs = Vec::new();
     let mut cursor = 0u32;
-    while cursor + 8 <= dir.size {
-        let block_off = rva_to_offset(header_size, sections, dir.rva + cursor, 8, data.len())?;
-        let page_rva = read_u32(data, block_off)?;
-        let block_size = read_u32(data, block_off + 4)?;
-        if block_size < 8 || cursor + block_size > dir.size {
-            break;
+    while cursor < dir.size {
+        if dir.size - cursor < 8 { return Err(PeError::InvalidStructure("partial relocation header".into())); }
+        let block = add_rva(dir.rva, cursor)?;
+        let off = rva_to_offset(header_size, sections, block, 8, data.len())?;
+        let page_rva = read_u32(data, off)?;
+        let size = read_u32(data, off + 4)?;
+        if size < 8 || size % 2 != 0 || size > dir.size - cursor {
+            return Err(PeError::InvalidStructure("invalid relocation block size".into()));
         }
-        let count = (block_size - 8) / 2;
-        for i in 0..count {
-            let entry_off = rva_to_offset(
-                header_size,
-                sections,
-                dir.rva + cursor + 8 + i * 2,
-                2,
-                data.len(),
-            )?;
-            let raw = read_u16(data, entry_off)?;
-            let kind = match (raw >> 12) as u8 {
-                0 => RelocationKind::Absolute,
-                3 => RelocationKind::HighLow,
-                10 => RelocationKind::Dir64,
-                other => RelocationKind::Unknown(other),
-            };
-            if kind != RelocationKind::Absolute {
-                relocs.push(RelocationEntry {
-                    rva: page_rva + u32::from(raw & 0x0FFF),
-                    kind,
-                });
-            }
+        for i in 0..(size - 8) / 2 {
+            let off = rva_to_offset(header_size, sections, add_rva(block, 8 + i * 2)?, 2, data.len())?;
+            let raw = read_u16(data, off)?;
+            let kind = match raw >> 12 { 0 => RelocationKind::Absolute, 3 => RelocationKind::HighLow, 10 => RelocationKind::Dir64, other => RelocationKind::Unknown(other as u8) };
+            if kind != RelocationKind::Absolute { relocs.push(RelocationEntry { rva: add_rva(page_rva, u32::from(raw & 0xfff))?, kind }); }
         }
-        cursor += block_size;
+        cursor += size;
     }
     Ok(relocs)
 }
@@ -553,9 +637,8 @@ fn parse_tls(
     sections: &[SectionHeader],
     dir: DataDirectory,
 ) -> Result<Option<TlsDirectory>, PeError> {
-    if dir.rva == 0 || dir.size < 40 {
-        return Ok(None);
-    }
+    if dir.rva == 0 && dir.size == 0 { return Ok(None); }
+    if dir.size < 40 { return Err(PeError::InvalidStructure("partial TLS directory".into())); }
     let off = rva_to_offset(header_size, sections, dir.rva, 40, data.len())?;
     Ok(Some(TlsDirectory {
         start_address_of_raw_data: read_u64(data, off)?,
@@ -836,4 +919,64 @@ pub(crate) mod tests {
         let err = PeImage::parse(lfs).expect_err("LFS pointer must not parse as PE");
         assert!(err.to_string().contains("Git LFS pointer"));
     }
+    #[test]
+    fn rejects_malformed_extents_without_integer_wrap_or_partial_parse() {
+        let mut raw = build_synthetic_pe32_plus();
+        raw[0x604..0x608].copy_from_slice(&1u32.to_le_bytes());
+        raw[0x600..0x604].copy_from_slice(&0xffff_fffcu32.to_le_bytes());
+        assert!(PeImage::parse(&raw).is_err());
+        let mut raw = build_synthetic_pe32_plus();
+        raw[0x804..0x808].copy_from_slice(&14u32.to_le_bytes());
+        assert!(PeImage::parse(&raw).is_err());
+        let mut raw = build_synthetic_pe32_plus();
+        let second_section_rva = 0x98 + 240 + 40 + 12;
+        raw[second_section_rva..second_section_rva + 4].copy_from_slice(&0x1000u32.to_le_bytes());
+        assert!(PeImage::parse(&raw).is_err());
+    }
+
+    #[test]
+    fn parses_delay_imports_for_dependency_and_contract_checks() {
+        let mut raw = build_synthetic_pe32_plus();
+        let dir = 0x98 + 112 + 13 * 8;
+        raw[dir..dir + 4].copy_from_slice(&0x2100u32.to_le_bytes());
+        raw[dir + 4..dir + 8].copy_from_slice(&64u32.to_le_bytes());
+        for (off, value) in [(0x700, 1u32), (0x704, 0x2180), (0x70c, 0x2160), (0x710, 0x2140)] {
+            raw[off..off + 4].copy_from_slice(&value.to_le_bytes());
+        }
+        raw[0x740..0x748].copy_from_slice(&0x21a0u64.to_le_bytes());
+        let dll = b"gta6_runtime.dll\0";
+        raw[0x780..0x780 + dll.len()].copy_from_slice(dll);
+        raw[0x7a2..0x7a9].copy_from_slice(b"Hidden\0");
+        let pe = PeImage::parse(&raw).unwrap();
+        assert_eq!(pe.delay_imports[0].dll, "gta6_runtime.dll");
+        assert_eq!(pe.import_symbol_count(), 2);
+        let report = crate::platform::contracts::audit_pe_imports(&pe);
+        assert_eq!(report.total_modules, 2);
+        assert!(crate::platform::contracts::validate_execution_contracts(&report).is_err());
+    }
+
+    #[test]
+    fn retains_export_forwarder_dependencies() {
+        let mut raw = build_synthetic_pe32_plus();
+        let dir = 0x98 + 112;
+        raw[dir..dir + 4].copy_from_slice(&0x2100u32.to_le_bytes());
+        raw[dir + 4..dir + 8].copy_from_slice(&0xd0u32.to_le_bytes());
+        for (off, value) in [(0x710, 1u32), (0x714, 1), (0x718, 1), (0x71c, 0x2130), (0x720, 0x2140), (0x724, 0x2150), (0x730, 0x2180), (0x740, 0x2160)] {
+            raw[off..off + 4].copy_from_slice(&value.to_le_bytes());
+        }
+        raw[0x760..0x768].copy_from_slice(b"Forward\0");
+        let target = b"gta6_runtime.Hidden\0";
+        raw[0x780..0x780 + target.len()].copy_from_slice(target);
+        let pe = PeImage::parse(&raw).unwrap();
+        assert_eq!(pe.exports[0].forwarder.as_deref(), Some("gta6_runtime.Hidden"));
+    }
+
+    #[test]
+    fn every_truncated_fixture_returns_without_panicking() {
+        let raw = build_synthetic_pe32_plus();
+        for end in 0..raw.len() {
+            assert!(std::panic::catch_unwind(|| PeImage::parse(&raw[..end])).is_ok(), "panic at truncation {end}");
+        }
+    }
+
 }

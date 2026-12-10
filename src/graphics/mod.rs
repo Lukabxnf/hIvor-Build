@@ -7,6 +7,9 @@ pub mod settings;
 #[cfg(all(windows, target_arch = "x86_64"))]
 pub mod d3d12_win;
 
+#[cfg(all(windows, target_arch = "x86_64", has_native_sdk_bridge))]
+pub mod native_sdk;
+
 #[cfg(all(windows, target_arch = "x86_64"))]
 pub use d3d12_win::D3D12Renderer;
 
@@ -121,13 +124,17 @@ pub struct GpuCapabilities {
     pub extended: ExtendedD3D12Caps,
 }
 
-/// Deterministic ring-buffer suballocator for CPU->GPU staging upload heaps on discrete PC GPUs.
+/// CPU-to-GPU staging reservations on one queue's strictly increasing fence timeline.
+/// Cursors include alignment/wrap padding, so an exact-full ring cannot alias an
+/// empty ring. Unsubmitted reservations are never retired implicitly.
 #[derive(Debug, Clone)]
 pub struct GpuUploadRing {
     capacity: u64,
     head: u64,
     tail: u64,
-    in_flight: Vec<(u64, u64)>, // (fence_value, end_offset)
+    submitted_head: u64,
+    last_submitted_fence: u64,
+    in_flight: std::collections::VecDeque<(u64, u64)>,
 }
 
 impl GpuUploadRing {
@@ -136,52 +143,61 @@ impl GpuUploadRing {
             capacity: capacity_bytes.max(65_536),
             head: 0,
             tail: 0,
-            in_flight: Vec::new(),
+            submitted_head: 0,
+            last_submitted_fence: 0,
+            in_flight: std::collections::VecDeque::new(),
         }
     }
 
-    /// Allocate `size` bytes aligned to `alignment` (power of two, min 256 for D3D12 CBV/texture rows).
     pub fn allocate(&mut self, size: u64, alignment: u64) -> Option<u64> {
         let align = alignment.max(256);
         if size == 0 || !align.is_power_of_two() || size > self.capacity {
             return None;
         }
-        let aligned_head = (self.head + align - 1) & !(align - 1);
-        if aligned_head >= self.tail {
-            if aligned_head + size <= self.capacity {
-                self.head = aligned_head + size;
-                return Some(aligned_head);
-            }
-            // Wrap to 0 if space available before tail.
-            if size < self.tail {
-                self.head = size;
-                return Some(0);
-            }
-            None
-        } else if aligned_head + size < self.tail {
-            self.head = aligned_head + size;
-            Some(aligned_head)
+        let offset = self.head % self.capacity;
+        let aligned = offset.checked_add(align - 1)? & !(align - 1);
+        let (start, result) = if aligned.checked_add(size)? <= self.capacity {
+            (self.head.checked_add(aligned - offset)?, aligned)
         } else {
-            None
+            (self.head.checked_add(self.capacity - offset)?, 0)
+        };
+        let end = start.checked_add(size)?;
+        if end.checked_sub(self.tail)? > self.capacity {
+            return None;
         }
+        self.head = end;
+        Some(result)
     }
 
-    pub fn mark_submitted(&mut self, fence_value: u64) {
-        self.in_flight.push((fence_value, self.head));
+    /// Seal all outstanding reservations after their queue submission. Rejects
+    /// non-monotonic values and UINT64_MAX (D3D12's device-removed sentinel).
+    pub fn mark_submitted(&mut self, fence_value: u64) -> bool {
+        if fence_value <= self.last_submitted_fence || fence_value == u64::MAX {
+            return false;
+        }
+        self.last_submitted_fence = fence_value;
+        if self.submitted_head != self.head {
+            self.in_flight.push_back((fence_value, self.head));
+            self.submitted_head = self.head;
+        }
+        true
     }
 
     pub fn retire_completed(&mut self, completed_fence: u64) {
-        while let Some(&(fv, end)) = self.in_flight.first() {
-            if fv <= completed_fence {
-                self.tail = end;
-                self.in_flight.remove(0);
-            } else {
+        if completed_fence == u64::MAX {
+            return; // Device removal is not successful GPU completion.
+        }
+        while let Some(&(fence, end)) = self.in_flight.front() {
+            if fence > completed_fence {
                 break;
             }
+            self.tail = end;
+            self.in_flight.pop_front();
         }
         if self.in_flight.is_empty() && self.tail == self.head {
             self.head = 0;
             self.tail = 0;
+            self.submitted_head = 0;
         }
     }
 
@@ -190,31 +206,48 @@ impl GpuUploadRing {
     }
 }
 
+/// Retain resources until every dependency in their single-queue fence timeline
+/// has completed. Entries may be retired out of order by different producers.
+#[derive(Debug)]
+pub struct DeferredReleaseQueue<T> {
+    entries: Vec<(u64, T)>,
+}
+
+impl<T> Default for DeferredReleaseQueue<T> {
+    fn default() -> Self { Self { entries: Vec::new() } }
+}
+
+impl<T> DeferredReleaseQueue<T> {
+    pub fn retire(&mut self, fence: u64, resource: T) {
+        self.entries.push((fence, resource));
+    }
+
+    pub fn collect(&mut self, completed: u64) {
+        if completed != u64::MAX {
+            self.entries.retain(|(fence, _)| *fence > completed);
+        }
+    }
+
+    pub fn pending(&self) -> usize { self.entries.len() }
+}
+
 #[derive(Debug, Clone)]
 pub struct OffscreenSelfTestReport {
     pub root_signature_bytes: usize,
     pub fence_completed_value: u64,
     pub dxr_prebuild_result_bytes: Option<u64>,
+    pub texture_mip_levels: u32,
+    pub texture_roundtrip_bytes: u64,
+    pub texture_bcn_verified: bool,
+    pub allocator_budget_bytes: u64,
 }
 
-/// Descriptor slots are not reusable while a submitted GPU command may reference them.
-/// Native implementation using a per-slot state and fence-keyed retirement.
-/// Reference: MiniXS v2.1.1, larp-gpu/src/slotfree.rs (concept only, no upstream code).
-#[derive(Debug, Clone, Copy, PartialEq, Eq)]
-enum DescriptorState {
-    Unused,
-    InUse,
-    Pending,
-    Free,
-}
-
+/// O(1) free-list allocator for fixed-capacity D3D12 descriptor heaps (RTV / DSV / CBV-SRV-UAV).
 #[derive(Debug)]
 pub struct DescriptorAllocator {
     capacity: u32,
     next_fresh: u32,
-    states: Vec<DescriptorState>,
     free_list: Vec<u32>,
-    deferred: std::collections::BTreeMap<u64, Vec<u32>>,
 }
 
 impl DescriptorAllocator {
@@ -222,69 +255,32 @@ impl DescriptorAllocator {
         Self {
             capacity,
             next_fresh: 0,
-            states: vec![DescriptorState::Unused; capacity as usize],
             free_list: Vec::new(),
-            deferred: std::collections::BTreeMap::new(),
         }
     }
 
     pub fn allocate(&mut self) -> Option<u32> {
-        let slot = if let Some(slot) = self.free_list.pop() {
-            slot
-        } else if self.next_fresh < self.capacity {
+        if let Some(slot) = self.free_list.pop() {
+            return Some(slot);
+        }
+        if self.next_fresh < self.capacity {
             let slot = self.next_fresh;
             self.next_fresh += 1;
-            slot
-        } else {
-            return None;
-        };
-        self.states[slot as usize] = DescriptorState::InUse;
-        Some(slot)
+            return Some(slot);
+        }
+        None
     }
 
-    /// Only use for a descriptor known not to have outstanding GPU references.
     pub fn free(&mut self, index: u32) -> bool {
-        if self.states.get(index as usize) != Some(&DescriptorState::InUse) {
+        if index >= self.next_fresh || self.free_list.contains(&index) {
             return false;
         }
-        self.states[index as usize] = DescriptorState::Free;
         self.free_list.push(index);
         true
     }
 
-    /// Release only once the fence of the last GPU use is complete.
-    /// Reject duplicate releases; do not recycle early even when the heap is exhausted.
-    pub fn retire_after(&mut self, index: u32, last_use_fence: u64) -> bool {
-        if last_use_fence == 0 || last_use_fence == u64::MAX
-            || self.states.get(index as usize) != Some(&DescriptorState::InUse) {
-            return false;
-        }
-        self.states[index as usize] = DescriptorState::Pending;
-        self.deferred.entry(last_use_fence).or_default().push(index);
-        true
-    }
-
-    pub fn collect_completed(&mut self, completed: u64) -> usize {
-        // D3D12 reports UINT64_MAX on device removal, not successful completion.
-        if completed == u64::MAX {
-            return 0;
-        }
-        let mut released = 0;
-        while self.deferred.first_key_value().is_some_and(|(&fence, _)| fence <= completed) {
-            let (_, slots) = self.deferred.pop_first().expect("nonempty retirement queue");
-            for slot in slots {
-                debug_assert_eq!(self.states[slot as usize], DescriptorState::Pending);
-                self.states[slot as usize] = DescriptorState::Free;
-                self.free_list.push(slot);
-                released += 1;
-            }
-        }
-        released
-    }
-
-    /// Includes deferred slots that are not safe to reuse yet.
     pub fn used(&self) -> u32 {
-        self.next_fresh - self.free_list.len() as u32
+        self.next_fresh.saturating_sub(self.free_list.len() as u32)
     }
 
     pub fn capacity(&self) -> u32 {
@@ -314,22 +310,22 @@ impl FrameSyncRing {
 
     /// Allocate and record the fence value signaled after submitting work for `slot`.
     pub fn mark_slot_submitted(&mut self, slot: usize) -> u64 {
-        let val = self.reserve_signal();
+        let val = self.mark_queue_submitted();
         self.slot_fences[slot % FRAME_BUFFER_COUNT] = val;
         val
     }
 
-    /// Reserve a unique fence value for any submission, including an explicit queue drain.
-    pub fn reserve_signal(&mut self) -> u64 {
-        let value = self.next_fence_value;
-        assert!(value < u64::MAX, "D3D12 fence timeline exhausted");
+    /// Reserve a unique value for queue drains as well as frame submissions.
+    /// Reusing a completed value would falsely authorize allocator/resource reuse.
+    pub fn mark_queue_submitted(&mut self) -> u64 {
+        let val = self.next_fence_value;
+        assert!(val < u64::MAX, "D3D12 fence timeline exhausted");
         self.next_fence_value += 1;
-        value
+        val
     }
 
-    /// Highest fence value submitted across all slots (for full GPU drain / resize / drop).
     pub fn highest_submitted(&self) -> u64 {
-        self.slot_fences.iter().copied().max().unwrap_or(0)
+        self.next_fence_value - 1
     }
 }
 
@@ -368,36 +364,6 @@ mod tests {
         assert_eq!(alloc.used(), 2);
         assert_eq!(alloc.allocate(), Some(1));
         assert_eq!(alloc.used(), 3);
-    }
-
-    #[test]
-    fn retired_descriptors_are_not_reused_before_their_fence() {
-        let mut alloc = DescriptorAllocator::new(2);
-        let a = alloc.allocate().unwrap();
-        let b = alloc.allocate().unwrap();
-        assert!(alloc.retire_after(a, 12));
-        assert!(alloc.retire_after(b, 4));
-        assert!(!alloc.free(a));
-        assert!(!alloc.retire_after(a, 1));
-        assert_eq!(alloc.used(), 2);
-        assert_eq!(alloc.allocate(), None);
-        assert_eq!(alloc.collect_completed(3), 0);
-        assert_eq!(alloc.collect_completed(u64::MAX), 0);
-        assert_eq!(alloc.collect_completed(4), 1);
-        assert_eq!(alloc.allocate(), Some(b));
-        assert_eq!(alloc.allocate(), None);
-        assert_eq!(alloc.collect_completed(12), 1);
-        assert_eq!(alloc.allocate(), Some(a));
-    }
-
-    #[test]
-    fn queue_drain_and_frame_submit_never_share_a_fence() {
-        let mut ring = FrameSyncRing::new();
-        assert_eq!(ring.mark_slot_submitted(0), 1);
-        assert_eq!(ring.reserve_signal(), 2);
-        assert_eq!(ring.reserve_signal(), 3);
-        assert_eq!(ring.mark_slot_submitted(1), 4);
-        assert_eq!(ring.required_fence_for_slot(1), 4);
     }
 
     #[test]
@@ -441,4 +407,68 @@ mod tests {
         assert_eq!(p16.recommended_staging_mb, 128);
         assert_eq!(p16.pressure, VramPressure::Low);
     }
+    #[test]
+    fn queue_drains_never_reuse_completed_fence_values() {
+        let mut ring = FrameSyncRing::new();
+        assert_eq!(ring.mark_slot_submitted(0), 1);
+        assert_eq!(ring.mark_queue_submitted(), 2);
+        assert_eq!(ring.mark_queue_submitted(), 3);
+        assert_eq!(ring.mark_slot_submitted(0), 4);
+        assert_eq!(ring.required_fence_for_slot(0), 4);
+        assert_eq!(ring.highest_submitted(), 4);
+    }
+
+    #[test]
+    fn upload_ring_keeps_wrapped_allocations_disjoint_until_their_fence() {
+        let mut ring = GpuUploadRing::new(65_536);
+        assert_eq!(ring.allocate(40_000, 256), Some(0));
+        assert!(ring.mark_submitted(1));
+        assert_eq!(ring.allocate(20_000, 256), Some(40_192));
+        assert!(ring.mark_submitted(2));
+        assert_eq!(ring.allocate(40_000, 256), None);
+        ring.retire_completed(1);
+        assert_eq!(ring.allocate(40_000, 256), Some(0));
+        assert!(ring.mark_submitted(3));
+        assert_eq!(ring.allocate(256, 256), None);
+        ring.retire_completed(2);
+        assert_eq!(ring.allocate(256, 256), Some(40_192));
+    }
+
+    #[test]
+    fn upload_ring_preserves_full_and_unsubmitted_ranges() {
+        let mut ring = GpuUploadRing::new(65_536);
+        assert_eq!(ring.allocate(65_536, 256), Some(0));
+        ring.retire_completed(100);
+        assert_eq!(ring.allocate(256, 256), None);
+        assert!(ring.mark_submitted(101));
+        assert!(!ring.mark_submitted(101));
+        assert!(!ring.mark_submitted(u64::MAX));
+        ring.retire_completed(u64::MAX);
+        assert_eq!(ring.allocate(256, 256), None);
+        ring.retire_completed(101);
+        assert_eq!(ring.allocate(65_536, 512), Some(0));
+    }
+
+    #[test]
+    fn deferred_resources_survive_until_completion_even_out_of_order() {
+        use std::cell::Cell;
+        use std::rc::Rc;
+        struct Tracked(Rc<Cell<usize>>);
+        impl Drop for Tracked {
+            fn drop(&mut self) { self.0.set(self.0.get() + 1); }
+        }
+        let dropped = Rc::new(Cell::new(0));
+        let mut queue = DeferredReleaseQueue::default();
+        queue.retire(5, Tracked(dropped.clone()));
+        queue.retire(2, Tracked(dropped.clone()));
+        queue.collect(1);
+        assert_eq!(dropped.get(), 0);
+        queue.collect(2);
+        assert_eq!(dropped.get(), 1);
+        queue.collect(u64::MAX);
+        assert_eq!(queue.pending(), 1);
+        queue.collect(5);
+        assert_eq!(dropped.get(), 2);
+    }
+
 }

@@ -2,6 +2,8 @@
 //! package (`9FPR` RPF / `RDS5` TTPF) container inspector, and native Windows DirectStorage
 //! (`dstoragecore.dll` + `dstorage.dll`) loader with provenance verification.
 
+pub mod directstorage;
+
 use crate::platform::pe::PeImage;
 use std::cmp::Ordering;
 use std::collections::BinaryHeap;
@@ -9,7 +11,7 @@ use std::fmt;
 use std::fs::{self, File};
 use std::io::{Read, Seek, SeekFrom};
 use std::path::{Path, PathBuf};
-use std::sync::atomic::{AtomicU64, Ordering as AtomicOrdering};
+use std::sync::atomic::{AtomicBool, AtomicU64, AtomicUsize, Ordering as AtomicOrdering};
 use std::sync::{Arc, Condvar, Mutex};
 use std::thread::{self, JoinHandle};
 
@@ -19,23 +21,54 @@ pub const MAGIC_TTPF_RDS5: [u8; 4] = *b"RDS5";
 /// Forbidden third-party port runtime DLLs that must never be loaded or depended upon.
 const FORBIDDEN_PORT_DLLS: &[&str] = &["gta6_runtime.dll", "gta6_native.exe", "larp.dll"];
 
-/// Inspect a local PE DLL on disk without executing it to verify it has zero imports
-/// from forbidden third-party port runtimes (such as `gta6_runtime.dll`).
+/// Check an AMD64 PE DLL's imports, delay imports and export forwarders without
+/// executing it. This detects named forbidden dependencies; it does not establish
+/// publisher identity, license status or semantic compatibility by itself.
 pub fn verify_dll_independence(path: &Path) -> Result<(), String> {
+    inspect_independent_dll(path).map(|_| ())
+}
+
+fn inspect_independent_dll(path: &Path) -> Result<PeImage, String> {
     let (pe, _) = PeImage::from_file(path)
         .map_err(|e| format!("unable to parse PE header of '{}': {e}", path.display()))?;
-    for module in &pe.imports {
-        let lower = module.dll.to_ascii_lowercase();
-        if FORBIDDEN_PORT_DLLS.iter().any(|&f| lower == f) {
-            return Err(format!(
-                "rejected tainted DLL '{}': imports forbidden runtime '{}' ({} symbols)",
-                path.display(),
-                module.dll,
-                module.symbols.len()
-            ));
+    if pe.characteristics & 0x2000 == 0 {
+        return Err(format!("'{}' is not a PE DLL", path.display()));
+    }
+    let forbidden = |module: &str| {
+        let lower = module.to_ascii_lowercase();
+        let name = if lower.ends_with(".dll") || lower.ends_with(".exe") { lower } else { format!("{lower}.dll") };
+        module.contains(['/', '\\', ':']) || FORBIDDEN_PORT_DLLS.contains(&name.as_str())
+    };
+    for module in pe.all_imports() {
+        if forbidden(&module.dll) {
+            return Err(format!("rejected DLL '{}': forbidden import or delay import '{}'", path.display(), module.dll));
         }
     }
-    Ok(())
+    for export in &pe.exports {
+        if let Some(forwarder) = &export.forwarder {
+            let module = forwarder.rsplit_once('.').map(|(module, _)| module).unwrap_or(forwarder);
+            if forbidden(module) {
+                return Err(format!("rejected DLL '{}': forbidden export forwarder '{forwarder}'", path.display()));
+            }
+        }
+    }
+    Ok(pe)
+}
+
+/// Validate the pinned Microsoft.Direct3D.DirectStorage 1.4.0 x64 pair. These
+/// exact vendor package hashes are recorded in AGENTS.md and the build manifest.
+pub(crate) fn verified_directstorage_directory(directory: &Path) -> Result<PathBuf, String> {
+    let directory = directory.canonicalize().map_err(|e| e.to_string())?;
+    for (name, expected) in [
+        ("dstorage.dll", "7f8d110fff4aaba15ba50135daf0584faa098942dc24f5853abfc66bd617e19d"),
+        ("dstoragecore.dll", "7a5d3c9b5dee9ac9ac10af6761f5bb46b498f57c45b87bfa50aaf95210490cd8"),
+    ] {
+        let pe = inspect_independent_dll(&directory.join(name))?;
+        if !pe.sha256.eq_ignore_ascii_case(expected) {
+            return Err(format!("{name} does not match the pinned official DirectStorage 1.4.0 SHA-256"));
+        }
+    }
+    Ok(directory)
 }
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
@@ -90,6 +123,12 @@ pub enum StreamPriority {
 pub enum StreamError {
     Io(String),
     QueueShutdown,
+    QueueFull,
+    Cancelled,
+    TimedOut,
+    ResultConsumed,
+    OutOfMemory,
+    InvalidLimits,
     InvalidRange,
     DirectStorageUnavailable(String),
 }
@@ -99,6 +138,12 @@ impl fmt::Display for StreamError {
         match self {
             Self::Io(e) => write!(f, "streaming I/O error: {e}"),
             Self::QueueShutdown => write!(f, "streaming engine has shut down"),
+            Self::QueueFull => write!(f, "streaming request or memory budget exceeded"),
+            Self::Cancelled => write!(f, "streaming read was cancelled"),
+            Self::TimedOut => write!(f, "streaming completion timed out"),
+            Self::ResultConsumed => write!(f, "streaming result has already been consumed"),
+            Self::OutOfMemory => write!(f, "unable to allocate streaming buffer"),
+            Self::InvalidLimits => write!(f, "streaming limits must be nonzero"),
             Self::InvalidRange => write!(f, "invalid read range"),
             Self::DirectStorageUnavailable(msg) => {
                 write!(f, "DirectStorage unavailable: {msg}")
@@ -117,56 +162,122 @@ pub struct ReadRequest {
     pub priority: StreamPriority,
 }
 
+/// Limits cover queued reads, active reads, and completed buffers held by tickets.
+/// Taking a result transfers its memory to the caller and releases this reservation.
+#[derive(Debug, Clone, Copy)]
+pub struct StreamingLimits {
+    pub max_in_flight_bytes: usize,
+    pub max_in_flight_requests: usize,
+}
+
+impl Default for StreamingLimits {
+    fn default() -> Self {
+        Self { max_in_flight_bytes: 256 * 1024 * 1024, max_in_flight_requests: 4096 }
+    }
+}
+
+#[derive(Default)]
+struct StreamBudget {
+    bytes: AtomicUsize,
+    requests: AtomicUsize,
+}
+
+struct Reservation {
+    budget: Arc<StreamBudget>,
+    bytes: usize,
+}
+impl Drop for Reservation {
+    fn drop(&mut self) {
+        self.budget.bytes.fetch_sub(self.bytes, AtomicOrdering::AcqRel);
+        self.budget.requests.fetch_sub(1, AtomicOrdering::AcqRel);
+    }
+}
+
+enum TicketStatus {
+    Pending,
+    Ready(Result<Vec<u8>, StreamError>),
+    Consumed,
+}
+struct TicketState {
+    status: TicketStatus,
+    reservation: Option<Reservation>,
+}
+struct TicketShared {
+    state: Mutex<TicketState>,
+    ready: Condvar,
+    cancelled: AtomicBool,
+}
+
 pub struct StreamTicket {
-    state: Arc<(Mutex<Option<Result<Vec<u8>, StreamError>>>, Condvar)>,
+    shared: Arc<TicketShared>,
 }
 
 impl StreamTicket {
+    /// Request cooperative cancellation. Buffers stay reserved until the worker
+    /// stops touching them and the result is taken or the ticket is dropped.
+    pub fn cancel(&self) {
+        self.shared.cancelled.store(true, AtomicOrdering::Release);
+    }
+
     pub fn try_take(&self) -> Option<Result<Vec<u8>, StreamError>> {
-        self.state.0.lock().ok()?.take()
+        let mut state = self.shared.state.lock().ok()?;
+        take_ticket_result(&mut state)
     }
 
     pub fn wait(self) -> Result<Vec<u8>, StreamError> {
-        let (lock, cv) = &*self.state;
-        let mut guard = lock.lock().map_err(|_| StreamError::QueueShutdown)?;
-        while guard.is_none() {
-            guard = cv.wait(guard).map_err(|_| StreamError::QueueShutdown)?;
+        let mut state = self.shared.state.lock().map_err(|_| StreamError::QueueShutdown)?;
+        loop {
+            if let Some(result) = take_ticket_result(&mut state) {
+                return result;
+            }
+            state = self.shared.ready.wait(state).map_err(|_| StreamError::QueueShutdown)?;
         }
-        guard.take().unwrap_or(Err(StreamError::QueueShutdown))
     }
+}
+
+impl Drop for StreamTicket {
+    fn drop(&mut self) {
+        self.cancel();
+        // The worker owns another Arc while pending. Its completion/drop is the
+        // lifetime boundary, so a disappearing consumer cannot free an active buffer.
+    }
+}
+
+fn take_ticket_result(state: &mut TicketState) -> Option<Result<Vec<u8>, StreamError>> {
+    if matches!(state.status, TicketStatus::Pending) {
+        return None;
+    }
+    let previous = std::mem::replace(&mut state.status, TicketStatus::Consumed);
+    state.reservation.take();
+    Some(match previous {
+        TicketStatus::Ready(result) => result,
+        TicketStatus::Consumed => Err(StreamError::ResultConsumed),
+        TicketStatus::Pending => unreachable!(),
+    })
 }
 
 struct QueuedJob {
     seq: u64,
     req: ReadRequest,
-    out: Arc<(Mutex<Option<Result<Vec<u8>, StreamError>>>, Condvar)>,
+    out: Arc<TicketShared>,
 }
-
 impl PartialEq for QueuedJob {
     fn eq(&self, other: &Self) -> bool {
         self.seq == other.seq && self.req.priority == other.req.priority
     }
 }
 impl Eq for QueuedJob {}
-
 impl PartialOrd for QueuedJob {
-    fn partial_cmp(&self, other: &Self) -> Option<Ordering> {
-        Some(self.cmp(other))
-    }
+    fn partial_cmp(&self, other: &Self) -> Option<Ordering> { Some(self.cmp(other)) }
 }
-
 impl Ord for QueuedJob {
     fn cmp(&self, other: &Self) -> Ordering {
-        self.req
-            .priority
-            .cmp(&other.req.priority)
-            .then_with(|| other.seq.cmp(&self.seq)) // FIFO within same priority
+        self.req.priority.cmp(&other.req.priority)
+            .then_with(|| other.seq.cmp(&self.seq))
     }
 }
-
 struct QueueShared {
     heap: BinaryHeap<QueuedJob>,
-    shutdown: bool,
     next_seq: u64,
 }
 
@@ -175,11 +286,17 @@ pub struct StreamMetrics {
     pub completed_jobs: u64,
     pub bytes_read: u64,
     pub failed_jobs: u64,
+    pub in_flight_bytes: usize,
+    pub in_flight_requests: usize,
 }
 
-/// Multi-threaded asynchronous streaming queue for game asset chunks.
+/// Bounded asynchronous desktop file reads. This reads byte ranges; it does not
+/// claim to decode proprietary RPF/TTPF containers or share CPU memory with VRAM.
 pub struct StreamingEngine {
     shared: Arc<(Mutex<QueueShared>, Condvar)>,
+    shutdown_signal: Arc<AtomicBool>,
+    budget: Arc<StreamBudget>,
+    limits: StreamingLimits,
     completed_jobs: Arc<AtomicU64>,
     bytes_read: Arc<AtomicU64>,
     failed_jobs: Arc<AtomicU64>,
@@ -187,94 +304,113 @@ pub struct StreamingEngine {
 }
 
 impl StreamingEngine {
+    /// Convenience constructor; use `with_limits` when thread-creation failures
+    /// must be reported to the caller instead of panicking.
     pub fn new(worker_count: usize) -> Self {
-        let count = worker_count.clamp(1, 16);
-        let shared = Arc::new((
-            Mutex::new(QueueShared {
-                heap: BinaryHeap::new(),
-                shutdown: false,
-                next_seq: 0,
-            }),
-            Condvar::new(),
-        ));
+        Self::with_limits(worker_count, StreamingLimits::default())
+            .expect("unable to create streaming workers")
+    }
+
+    pub fn with_limits(worker_count: usize, limits: StreamingLimits) -> Result<Self, StreamError> {
+        if limits.max_in_flight_bytes == 0 || limits.max_in_flight_requests == 0 {
+            return Err(StreamError::InvalidLimits);
+        }
+        let shared = Arc::new((Mutex::new(QueueShared {
+            heap: BinaryHeap::new(), next_seq: 0,
+        }), Condvar::new()));
+        let shutdown_signal = Arc::new(AtomicBool::new(false));
+        let budget = Arc::new(StreamBudget::default());
         let completed_jobs = Arc::new(AtomicU64::new(0));
         let bytes_read = Arc::new(AtomicU64::new(0));
         let failed_jobs = Arc::new(AtomicU64::new(0));
-
-        let mut workers = Vec::with_capacity(count);
-        for idx in 0..count {
+        let mut workers: Vec<JoinHandle<()>> = Vec::new();
+        for idx in 0..worker_count.clamp(1, 16) {
             let shared_c = Arc::clone(&shared);
+            let stop_c = Arc::clone(&shutdown_signal);
             let done_c = Arc::clone(&completed_jobs);
             let bytes_c = Arc::clone(&bytes_read);
             let fail_c = Arc::clone(&failed_jobs);
-            let handle = thread::Builder::new()
-                .name(format!("stream-io-{idx}"))
-                .spawn(move || {
-                    loop {
-                        let job = {
-                            let (lock, cv) = &*shared_c;
-                            let mut guard = match lock.lock() {
-                                Ok(g) => g,
-                                Err(_) => break,
-                            };
-                            while guard.heap.is_empty() && !guard.shutdown {
-                                guard = match cv.wait(guard) {
-                                    Ok(g) => g,
-                                    Err(_) => return,
-                                };
-                            }
-                            match guard.heap.pop() {
-                                Some(j) => j,
-                                None => break,
-                            }
-                        };
-
-                        let res = execute_read(&job.req);
-                        match &res {
-                            Ok(buf) => {
-                                done_c.fetch_add(1, AtomicOrdering::Relaxed);
-                                bytes_c.fetch_add(buf.len() as u64, AtomicOrdering::Relaxed);
-                            }
-                            Err(_) => {
-                                fail_c.fetch_add(1, AtomicOrdering::Relaxed);
-                            }
+            let spawned = thread::Builder::new().name(format!("stream-io-{idx}")).spawn(move || {
+                loop {
+                    let job = {
+                        let (lock, cv) = &*shared_c;
+                        let mut guard = match lock.lock() { Ok(g) => g, Err(_) => break };
+                        while guard.heap.is_empty() && !stop_c.load(AtomicOrdering::Acquire) {
+                            guard = match cv.wait(guard) { Ok(g) => g, Err(_) => return };
                         }
-                        let (out_lock, out_cv) = &*job.out;
-                        if let Ok(mut out_g) = out_lock.lock() {
-                            *out_g = Some(res);
-                            out_cv.notify_all();
+                        if stop_c.load(AtomicOrdering::Acquire) { break; }
+                        match guard.heap.pop() { Some(job) => job, None => break }
+                    };
+                    let result = execute_read(&job.req, &job.out.cancelled, &stop_c);
+                    match &result {
+                        Ok(buffer) => {
+                            done_c.fetch_add(1, AtomicOrdering::Relaxed);
+                            bytes_c.fetch_add(buffer.len() as u64, AtomicOrdering::Relaxed);
                         }
+                        Err(_) => { fail_c.fetch_add(1, AtomicOrdering::Relaxed); }
                     }
-                })
-                .expect("failed to spawn streaming worker thread");
-            workers.push(handle);
+                    complete_ticket(&job.out, result);
+                }
+            });
+            match spawned {
+                Ok(worker) => workers.push(worker),
+                Err(error) => {
+                    // Synchronize with the condition-variable predicate to avoid
+                    // a missed wakeup while tearing down partially created workers.
+                    if let Ok(_guard) = shared.0.lock() {
+                        shutdown_signal.store(true, AtomicOrdering::Release);
+                        shared.1.notify_all();
+                    }
+                    for worker in workers { let _ = worker.join(); }
+                    return Err(StreamError::Io(format!("worker creation failed: {error}")));
+                }
+            }
         }
-
-        Self {
-            shared,
-            completed_jobs,
-            bytes_read,
-            failed_jobs,
-            workers,
-        }
+        Ok(Self { shared, shutdown_signal, budget, limits, completed_jobs, bytes_read, failed_jobs, workers })
     }
 
     pub fn submit(&self, req: ReadRequest) -> Result<StreamTicket, StreamError> {
-        let out = Arc::new((Mutex::new(None), Condvar::new()));
-        let (lock, cv) = &*self.shared;
-        let mut guard = lock.lock().map_err(|_| StreamError::QueueShutdown)?;
-        if guard.shutdown {
-            return Err(StreamError::QueueShutdown);
+        Ok(self.submit_batch(vec![req])?.remove(0))
+    }
+
+    /// Admit the complete batch or none of it. Failure creates no partial work or
+    /// unreachable completion handles. Callers that retry keep their own request
+    /// descriptions; this method consumes the supplied Vec on either outcome.
+    pub fn submit_batch(&self, requests: Vec<ReadRequest>) -> Result<Vec<StreamTicket>, StreamError> {
+        let mut total_bytes = 0usize;
+        for req in &requests {
+            validate_read_range(req)?;
+            total_bytes = total_bytes.checked_add(req.length).ok_or(StreamError::InvalidRange)?;
         }
-        let seq = guard.next_seq;
-        guard.next_seq += 1;
-        guard.heap.push(QueuedJob {
-            seq,
-            req,
-            out: Arc::clone(&out),
-        });
-        cv.notify_one();
-        Ok(StreamTicket { state: out })
+        let (lock, cv) = &*self.shared;
+        let mut queue = lock.lock().map_err(|_| StreamError::QueueShutdown)?;
+        if self.shutdown_signal.load(AtomicOrdering::Acquire) { return Err(StreamError::QueueShutdown); }
+        if self.budget.bytes.load(AtomicOrdering::Acquire).checked_add(total_bytes)
+            .is_none_or(|bytes| bytes > self.limits.max_in_flight_bytes)
+            || self.budget.requests.load(AtomicOrdering::Acquire).checked_add(requests.len())
+                .is_none_or(|count| count > self.limits.max_in_flight_requests)
+        { return Err(StreamError::QueueFull); }
+        queue.next_seq.checked_add(requests.len() as u64).ok_or(StreamError::QueueFull)?;
+        queue.heap.try_reserve(requests.len()).map_err(|_| StreamError::OutOfMemory)?;
+        let mut tickets = Vec::new();
+        tickets.try_reserve_exact(requests.len()).map_err(|_| StreamError::OutOfMemory)?;
+        self.budget.bytes.fetch_add(total_bytes, AtomicOrdering::AcqRel);
+        self.budget.requests.fetch_add(requests.len(), AtomicOrdering::AcqRel);
+        for req in requests {
+            let shared = Arc::new(TicketShared {
+                state: Mutex::new(TicketState {
+                    status: TicketStatus::Pending,
+                    reservation: Some(Reservation { budget: Arc::clone(&self.budget), bytes: req.length }),
+                }),
+                ready: Condvar::new(), cancelled: AtomicBool::new(false),
+            });
+            let seq = queue.next_seq;
+            queue.next_seq += 1;
+            queue.heap.push(QueuedJob { seq, req, out: Arc::clone(&shared) });
+            tickets.push(StreamTicket { shared });
+        }
+        cv.notify_all();
+        Ok(tickets)
     }
 
     pub fn metrics(&self) -> StreamMetrics {
@@ -282,34 +418,64 @@ impl StreamingEngine {
             completed_jobs: self.completed_jobs.load(AtomicOrdering::Relaxed),
             bytes_read: self.bytes_read.load(AtomicOrdering::Relaxed),
             failed_jobs: self.failed_jobs.load(AtomicOrdering::Relaxed),
+            in_flight_bytes: self.budget.bytes.load(AtomicOrdering::Acquire),
+            in_flight_requests: self.budget.requests.load(AtomicOrdering::Acquire),
         }
     }
-}
 
-impl Drop for StreamingEngine {
-    fn drop(&mut self) {
+    /// Cancel queued work, cooperatively stop active reads, and join every worker.
+    /// Every retained ticket reaches a terminal state; shutdown never abandons a waiter.
+    pub fn shutdown(&mut self) {
         let (lock, cv) = &*self.shared;
-        if let Ok(mut guard) = lock.lock() {
-            guard.shutdown = true;
+        if let Ok(mut queue) = lock.lock() {
+            self.shutdown_signal.store(true, AtomicOrdering::Release);
+            for job in queue.heap.drain() {
+                self.failed_jobs.fetch_add(1, AtomicOrdering::Relaxed);
+                complete_ticket(&job.out, Err(StreamError::Cancelled));
+            }
             cv.notify_all();
         }
-        for w in self.workers.drain(..) {
-            let _ = w.join();
-        }
+        for worker in self.workers.drain(..) { let _ = worker.join(); }
     }
 }
+impl Drop for StreamingEngine { fn drop(&mut self) { self.shutdown(); } }
 
-fn execute_read(req: &ReadRequest) -> Result<Vec<u8>, StreamError> {
-    if req.length == 0 {
+fn complete_ticket(ticket: &TicketShared, result: Result<Vec<u8>, StreamError>) {
+    let mut state = ticket.state.lock().unwrap_or_else(|poison| poison.into_inner());
+    state.status = TicketStatus::Ready(result);
+    ticket.ready.notify_all();
+}
+
+fn validate_read_range(req: &ReadRequest) -> Result<(), StreamError> {
+    if req.length == 0 || req.length > isize::MAX as usize
+        || req.offset.checked_add(req.length as u64).is_none()
+    { return Err(StreamError::InvalidRange); }
+    Ok(())
+}
+
+fn execute_read(req: &ReadRequest, cancelled: &AtomicBool, shutdown: &AtomicBool) -> Result<Vec<u8>, StreamError> {
+    validate_read_range(req)?;
+    let check_cancelled = || {
+        if cancelled.load(AtomicOrdering::Acquire) || shutdown.load(AtomicOrdering::Acquire) {
+            Err(StreamError::Cancelled)
+        } else { Ok(()) }
+    };
+    check_cancelled()?;
+    let mut file = File::open(&req.path).map_err(|error| StreamError::Io(error.to_string()))?;
+    let metadata = file.metadata().map_err(|error| StreamError::Io(error.to_string()))?;
+    if !metadata.is_file() || req.offset + req.length as u64 > metadata.len() {
         return Err(StreamError::InvalidRange);
     }
-    let mut f = File::open(&req.path).map_err(|e| StreamError::Io(e.to_string()))?;
-    f.seek(SeekFrom::Start(req.offset))
-        .map_err(|e| StreamError::Io(e.to_string()))?;
-    let mut buf = vec![0u8; req.length];
-    f.read_exact(&mut buf)
-        .map_err(|e| StreamError::Io(e.to_string()))?;
-    Ok(buf)
+    file.seek(SeekFrom::Start(req.offset)).map_err(|error| StreamError::Io(error.to_string()))?;
+    let mut buffer = Vec::new();
+    buffer.try_reserve_exact(req.length).map_err(|_| StreamError::OutOfMemory)?;
+    buffer.resize(req.length, 0u8);
+    for chunk in buffer.chunks_mut(1024 * 1024) {
+        check_cancelled()?;
+        file.read_exact(chunk).map_err(|error| StreamError::Io(error.to_string()))?;
+    }
+    check_cancelled()?;
+    Ok(buffer)
 }
 
 #[derive(Debug, Clone)]
@@ -346,26 +512,29 @@ pub fn inspect_local_game_dir(root: &Path) -> Result<GameDataInventory, StreamEr
 
 fn walk_dir(root: &Path, current: &Path, inv: &mut GameDataInventory) -> Result<(), StreamError> {
     let entries = fs::read_dir(current).map_err(|e| StreamError::Io(e.to_string()))?;
-    for entry in entries.flatten() {
+    for entry in entries {
+        let entry = entry.map_err(|error| StreamError::Io(error.to_string()))?;
         let path = entry.path();
+        let kind = entry.file_type().map_err(|error| StreamError::Io(error.to_string()))?;
+        // Do not recurse into directory junctions/symlinks or inspect files outside the root.
+        if kind.is_symlink() { continue; }
         let name = entry.file_name();
         if name == ".git" || name == "shader-replace" {
             continue;
         }
-        if path.is_dir() {
+        if kind.is_dir() {
             walk_dir(root, &path, inv)?;
-        } else if path.is_file() {
+        } else if kind.is_file() {
             let ext = path
                 .extension()
                 .and_then(|e| e.to_str())
                 .map(|s| s.to_ascii_lowercase());
             match ext.as_deref() {
                 Some("rpf") | Some("ttpf") => {
-                    let bytes = entry.metadata().map(|m| m.len()).unwrap_or(0);
+                    let bytes = entry.metadata().map_err(|error| StreamError::Io(error.to_string()))?.len();
                     let mut magic = [0u8; 4];
-                    if let Ok(mut f) = File::open(&path) {
-                        let _ = f.read_exact(&mut magic);
-                    }
+                    let mut file = File::open(&path).map_err(|error| StreamError::Io(error.to_string()))?;
+                    file.read_exact(&mut magic).map_err(|error| StreamError::Io(format!("{}: {error}", path.display())))?;
                     let format = ContainerFormat::from_magic(magic);
 
                     if ext.as_deref() == Some("rpf") {
@@ -457,343 +626,59 @@ pub fn probe_direct_storage(game_dir: Option<&Path>) -> DirectStorageProbe {
 ///
 /// Always validates provenance (`verify_dll_independence`) before loading any local DLL.
 pub fn probe_direct_storage_with_device(
-    game_dir: Option<&Path>,
-    device_ptr: *mut std::ffi::c_void,
-    staging_mb: u32,
+    game_dir: Option<&Path>, device_ptr: *mut std::ffi::c_void, staging_mb: u32,
 ) -> DirectStorageProbe {
-    #[cfg(all(windows, target_arch = "x86_64"))]
+    let unavailable = |detail: String| DirectStorageProbe {
+        available: false, factory1_available: false, core_loaded: false,
+        used_fallback_config: false, gdeflate_codec: false, zstd_codec: false,
+        live_queue_verified: false, staging_buffer_mb: 0, source: String::new(), detail,
+    };
+    #[cfg(all(windows, target_arch = "x86_64", has_native_sdk_bridge))]
     {
-        use crate::xbox::dstorage::decode_dstorage_hresult;
-        use std::ptr;
-
-        let mut search_dirs: Vec<PathBuf> = Vec::new();
-        if let Some(dir) = game_dir {
-            search_dirs.push(dir.to_path_buf());
-        }
+        use std::os::windows::ffi::OsStrExt;
+        let mut directories = Vec::new();
         if let Ok(exe) = std::env::current_exe() {
-            if let Some(parent) = exe.parent() {
-                if !search_dirs.iter().any(|d| d == parent) {
-                    search_dirs.push(parent.to_path_buf());
-                }
-            }
+            if let Some(parent) = exe.parent() { directories.push(parent.to_path_buf()); }
         }
-
-        let mut dstorage_path: Option<PathBuf> = None;
-        let mut dstorage_dir: Option<PathBuf> = None;
-        for dir in &search_dirs {
-            let candidate = dir.join("dstorage.dll");
-            if candidate.is_file() {
-                dstorage_path = Some(candidate);
-                dstorage_dir = Some(dir.clone());
-                break;
-            }
+        if let Some(directory) = game_dir {
+            if !directories.iter().any(|d| d == directory) { directories.push(directory.to_path_buf()); }
         }
-
-        // Always enforce DLL independence before executing any code inside local DLLs.
-        if let Some(ref dir) = dstorage_dir {
-            let core_candidate = dir.join("dstoragecore.dll");
-            if core_candidate.is_file() {
-                if let Err(reason) = verify_dll_independence(&core_candidate) {
-                    return DirectStorageProbe {
-                        available: false,
-                        factory1_available: false,
-                        core_loaded: false,
-                        used_fallback_config: false,
-                        gdeflate_codec: false,
-                        zstd_codec: false,
-                        live_queue_verified: false,
-                        staging_buffer_mb: 0,
-                        source: core_candidate.to_string_lossy().into_owned(),
-                        detail: reason,
-                    };
-                }
+        let Some(directory) = directories.into_iter().find(|d| d.join("dstorage.dll").is_file()) else {
+            return unavailable("official DirectStorage DLL pair is absent from executable/dependency directory".into());
+        };
+        let trace = std::env::var_os("GTA_NATIVE_TRACE").as_deref() == Some(std::ffi::OsStr::new("1"));
+        if trace { eprintln!("[DirectStorage/Rust] DLL/hash/PE validation begin: {}", directory.display()); }
+        let directory = match verified_directstorage_directory(&directory) {
+            Ok(directory) => directory,
+            Err(reason) => {
+                if trace { eprintln!("[DirectStorage/Rust] DLL/hash/PE validation failed: {reason}"); }
+                return unavailable(reason);
             }
+        };
+        if trace { eprintln!("[DirectStorage/Rust] DLL/hash/PE validation succeeded"); }
+        let wide: Vec<u16> = directory.as_os_str().encode_wide().chain(Some(0)).collect();
+        let mut report = GtaDirectStorageReportFfi::default();
+        if trace { eprintln!("[DirectStorage/Rust] probe FFI begin; staging_mb={staging_mb}"); }
+        let hr = unsafe { gta_ds_probe_and_self_test(wide.as_ptr(), device_ptr, staging_mb, &mut report) };
+        if trace { eprintln!("[DirectStorage/Rust] probe FFI returned HRESULT=0x{:08X}", hr as u32); }
+        if hr as u32 == 0x800700A1 {
+            return unavailable("Place dstorage.dll and dstoragecore.dll beside the executable; a custom DStorageSDKPath is not configured (HRESULT 0x800700A1)".into());
         }
-        if let Some(ref ds_path) = dstorage_path {
-            if let Err(reason) = verify_dll_independence(ds_path) {
-                return DirectStorageProbe {
-                    available: false,
-                    factory1_available: false,
-                    core_loaded: false,
-                    used_fallback_config: false,
-                    gdeflate_codec: false,
-                    zstd_codec: false,
-                    live_queue_verified: false,
-                    staging_buffer_mb: 0,
-                    source: ds_path.to_string_lossy().into_owned(),
-                    detail: reason,
-                };
-            }
-        }
-
-        // Preferred path on Windows MSVC builds: official DirectStorage 1.4.0 C++20 bridge
-        // compiled directly against `reference/sdk/DirectStorage/include/dstorage.h`.
-        #[cfg(has_native_sdk_bridge)]
-        {
-            let chosen_dir = dstorage_dir
-                .as_deref()
-                .or(game_dir)
-                .map(|p| p.to_string_lossy().into_owned())
-                .unwrap_or_default();
-            let dir_w: Vec<u16> = chosen_dir.encode_utf16().chain(std::iter::once(0)).collect();
-            let mut rep = GtaDirectStorageReportFfi::default();
-            let _hr = unsafe {
-                gta_ds_probe_and_self_test(
-                    if chosen_dir.is_empty() {
-                        ptr::null()
-                    } else {
-                        dir_w.as_ptr()
-                    },
-                    device_ptr,
-                    staging_mb,
-                    &mut rep,
-                )
-            };
-            let source = dstorage_path
-                .as_ref()
-                .map(|p| p.to_string_lossy().into_owned())
-                .unwrap_or_else(|| "System32\\dstorage.dll".to_string());
-            let detail = if rep.available != 0 {
-                let q_note = if rep.live_queue_verified != 0 {
-                    "live 64B queue round-trip OK".to_string()
-                } else {
-                    format!(
-                        "queue test HRESULT 0x{:08X} ({})",
-                        rep.queue_hresult as u32,
-                        decode_dstorage_hresult(rep.queue_hresult as u32)
-                    )
-                };
-                format!(
-                    "DS 1.4.0 bridge OK (Factory1={}, staging={}MiB, GDeflate={}, Zstd={}, fallback_cfg={}, {})",
-                    rep.factory1_available != 0,
-                    rep.staging_buffer_mb,
-                    rep.gdeflate_codec_available != 0,
-                    rep.zstd_codec_available != 0,
-                    rep.used_fallback_config != 0,
-                    q_note
-                )
-            } else {
-                let fhr = rep.factory_hresult as u32;
-                format!(
-                    "DStorageGetFactory failed with HRESULT 0x{fhr:08X} ({})",
-                    decode_dstorage_hresult(fhr)
-                )
-            };
-            return DirectStorageProbe {
-                available: rep.available != 0,
-                factory1_available: rep.factory1_available != 0,
-                core_loaded: rep.core_loaded != 0,
-                used_fallback_config: rep.used_fallback_config != 0,
-                gdeflate_codec: rep.gdeflate_codec_available != 0,
-                zstd_codec: rep.zstd_codec_available != 0,
-                live_queue_verified: rep.live_queue_verified != 0,
-                staging_buffer_mb: rep.staging_buffer_mb,
-                source,
-                detail,
-            };
-        }
-
-        // Pure-Rust fallback probe if built without the C++20 SDK bridge.
-        #[cfg(not(has_native_sdk_bridge))]
-        {
-            use std::ffi::c_void;
-            use windows::Win32::Foundation::{FreeLibrary, HMODULE};
-            use windows::Win32::System::LibraryLoader::{
-                AddDllDirectory, GetProcAddress, LOAD_LIBRARY_SEARCH_DEFAULT_DIRS,
-                LOAD_LIBRARY_SEARCH_DLL_LOAD_DIR, LOAD_LIBRARY_SEARCH_SYSTEM32, LoadLibraryExW,
-                SetDllDirectoryW,
-            };
-            use windows::core::{GUID, PCSTR, PCWSTR};
-            let _ = (device_ptr, staging_mb);
-            const IID_IDSTORAGE_FACTORY: GUID =
-                GUID::from_u128(0x6924_ea0c_c3cd_4826_b10a_f64f4ed9_27c1);
-            const E_NOTIMPL_U32: u32 = 0x8000_4001;
-
-            #[repr(C)]
-            struct DStorageConfiguration {
-                num_submit_threads: u32,
-                num_builtin_cpu_decompression_threads: i32,
-                force_mapping_layer: i32,
-                disable_bypass_io: i32,
-                disable_telemetry: i32,
-                disable_gpu_decompression_metacommand: i32,
-                disable_gpu_decompression: i32,
-            }
-
-            #[repr(C)]
-            struct IUnknownVt {
-                qi: unsafe extern "system" fn(*mut c_void, *const GUID, *mut *mut c_void) -> i32,
-                add_ref: unsafe extern "system" fn(*mut c_void) -> u32,
-                release: unsafe extern "system" fn(*mut c_void) -> u32,
-            }
-
-            let load_lib = |path_str: &str, flags| -> Option<HMODULE> {
-                let wide: Vec<u16> = path_str.encode_utf16().chain(std::iter::once(0)).collect();
-                unsafe { LoadLibraryExW(PCWSTR(wide.as_ptr()), None, flags) }.ok()
-            };
-
-            let mut core_mod: Option<HMODULE> = None;
-            if let Some(ref dir) = dstorage_dir {
-                let dir_w: Vec<u16> = dir
-                    .to_string_lossy()
-                    .encode_utf16()
-                    .chain(std::iter::once(0))
-                    .collect();
-                unsafe {
-                    let _ = AddDllDirectory(PCWSTR(dir_w.as_ptr()));
-                    let _ = SetDllDirectoryW(PCWSTR(dir_w.as_ptr()));
-                }
-                let core_candidate = dir.join("dstoragecore.dll");
-                if core_candidate.is_file() {
-                    core_mod = load_lib(
-                        &core_candidate.to_string_lossy(),
-                        LOAD_LIBRARY_SEARCH_DLL_LOAD_DIR | LOAD_LIBRARY_SEARCH_DEFAULT_DIRS,
-                    );
-                }
-            }
-
-            let (hmod_opt, source) = if let Some(ref ds_path) = dstorage_path {
-                let s = ds_path.to_string_lossy().into_owned();
-                (
-                    load_lib(
-                        &s,
-                        LOAD_LIBRARY_SEARCH_DLL_LOAD_DIR | LOAD_LIBRARY_SEARCH_DEFAULT_DIRS,
-                    ),
-                    s,
-                )
-            } else {
-                (
-                    load_lib("dstorage.dll", LOAD_LIBRARY_SEARCH_SYSTEM32),
-                    "System32\\dstorage.dll".to_string(),
-                )
-            };
-
-            let Some(hmod) = hmod_opt else {
-                if let Some(cm) = core_mod {
-                    unsafe {
-                        let _ = FreeLibrary(cm);
-                    }
-                }
-                return DirectStorageProbe {
-                    available: false,
-                    factory1_available: false,
-                    core_loaded: core_mod.is_some(),
-                    used_fallback_config: false,
-                    gdeflate_codec: false,
-                    zstd_codec: false,
-                    live_queue_verified: false,
-                    staging_buffer_mb: 0,
-                    source,
-                    detail: "dstorage.dll not found in game/exe directory or System32".into(),
-                };
-            };
-
-            type GetFactoryFn = unsafe extern "system" fn(*const GUID, *mut *mut c_void) -> i32;
-            type SetConfigFn = unsafe extern "system" fn(*const DStorageConfiguration) -> i32;
-
-            let proc = unsafe { GetProcAddress(hmod, PCSTR(c"DStorageGetFactory".as_ptr().cast())) };
-            let res = match proc {
-                Some(func) => {
-                    let get_factory: GetFactoryFn = unsafe { std::mem::transmute(func) };
-                    let mut factory: *mut c_void = ptr::null_mut();
-                    let mut hr = unsafe { get_factory(&IID_IDSTORAGE_FACTORY, &mut factory) };
-                    let mut used_fallback_config = false;
-
-                    if (hr as u32) == E_NOTIMPL_U32 {
-                        if let Some(set_cfg_proc) = unsafe {
-                            GetProcAddress(hmod, PCSTR(c"DStorageSetConfiguration".as_ptr().cast()))
-                        } {
-                            let set_cfg: SetConfigFn = unsafe { std::mem::transmute(set_cfg_proc) };
-                            let cfg = DStorageConfiguration {
-                                num_submit_threads: 0,
-                                num_builtin_cpu_decompression_threads: 0,
-                                force_mapping_layer: 1,
-                                disable_bypass_io: 1,
-                                disable_telemetry: 1,
-                                disable_gpu_decompression_metacommand: 0,
-                                disable_gpu_decompression: 0,
-                            };
-                            let _ = unsafe { set_cfg(&cfg) };
-                            used_fallback_config = true;
-                            factory = ptr::null_mut();
-                            hr = unsafe { get_factory(&IID_IDSTORAGE_FACTORY, &mut factory) };
-                        }
-                    }
-
-                    if hr >= 0 && !factory.is_null() {
-                        unsafe {
-                            let vt = *factory.cast::<*const IUnknownVt>();
-                            ((*vt).release)(factory);
-                        }
-                        DirectStorageProbe {
-                            available: true,
-                            factory1_available: false,
-                            core_loaded: core_mod.is_some(),
-                            used_fallback_config,
-                            gdeflate_codec: false,
-                            zstd_codec: false,
-                            live_queue_verified: false,
-                            staging_buffer_mb: 0,
-                            source,
-                            detail: "DStorageGetFactory(IID_IDStorageFactory) succeeded".into(),
-                        }
-                    } else {
-                        let fhr = hr as u32;
-                        DirectStorageProbe {
-                            available: false,
-                            factory1_available: false,
-                            core_loaded: core_mod.is_some(),
-                            used_fallback_config,
-                            gdeflate_codec: false,
-                            zstd_codec: false,
-                            live_queue_verified: false,
-                            staging_buffer_mb: 0,
-                            source,
-                            detail: format!(
-                                "DStorageGetFactory returned HRESULT 0x{fhr:08X} ({})",
-                                decode_dstorage_hresult(fhr)
-                            ),
-                        }
-                    }
-                }
-                None => DirectStorageProbe {
-                    available: false,
-                    factory1_available: false,
-                    core_loaded: core_mod.is_some(),
-                    used_fallback_config: false,
-                    gdeflate_codec: false,
-                    zstd_codec: false,
-                    live_queue_verified: false,
-                    staging_buffer_mb: 0,
-                    source,
-                    detail: "dstorage.dll loaded but missing DStorageGetFactory export".into(),
-                },
-            };
-
-            unsafe {
-                let _ = FreeLibrary(hmod);
-                if let Some(cm) = core_mod {
-                    let _ = FreeLibrary(cm);
-                }
-            }
-            res
+        DirectStorageProbe {
+            available: report.available != 0, factory1_available: report.factory1_available != 0,
+            core_loaded: report.core_loaded != 0, used_fallback_config: report.used_fallback_config != 0,
+            gdeflate_codec: report.gdeflate_codec_available != 0, zstd_codec: report.zstd_codec_available != 0,
+            live_queue_verified: hr >= 0 && report.live_queue_verified != 0,
+            staging_buffer_mb: report.staging_buffer_mb,
+            source: directory.join("dstorage.dll").display().to_string(),
+            detail: format!("official DS 1.4.0: factory=0x{:08X}, queue=0x{:08X}, probe=0x{:08X}",
+                report.factory_hresult as u32, report.queue_hresult as u32, hr as u32),
         }
     }
-    #[cfg(not(all(windows, target_arch = "x86_64")))]
+    #[cfg(not(all(windows, target_arch = "x86_64", has_native_sdk_bridge)))]
     {
         let _ = (game_dir, device_ptr, staging_mb);
-        DirectStorageProbe {
-            available: false,
-            factory1_available: false,
-            core_loaded: false,
-            used_fallback_config: false,
-            gdeflate_codec: false,
-            zstd_codec: false,
-            live_queue_verified: false,
-            staging_buffer_mb: 0,
-            source: "non-windows".into(),
-            detail: "DirectStorage requires Windows x64".into(),
-        }
+        unavailable("DirectStorage requires the Windows x64 official C++ SDK bridge".into())
     }
 }
 
@@ -801,6 +686,63 @@ pub fn probe_direct_storage_with_device(
 mod tests {
     use super::*;
     use std::io::Write;
+
+    fn sample_file(name: &str) -> PathBuf {
+        let path = std::env::temp_dir().join(format!("gta-native-stream-{}-{name}.bin", std::process::id()));
+        fs::write(&path, b"0123456789ABCDEF").unwrap();
+        path
+    }
+    fn request(path: &Path, offset: u64, length: usize) -> ReadRequest {
+        ReadRequest { path: path.to_path_buf(), offset, length, priority: StreamPriority::Normal }
+    }
+
+    #[test]
+    fn consumed_ticket_returns_error_instead_of_waiting_forever() {
+        let path = sample_file("consumed");
+        let engine = StreamingEngine::new(1);
+        let ticket = engine.submit(request(&path, 0, 8)).unwrap();
+        // Deterministic wait on the same completion primitive; no timing sleeps.
+        {
+            let mut state = ticket.shared.state.lock().unwrap();
+            while matches!(state.status, TicketStatus::Pending) { state = ticket.shared.ready.wait(state).unwrap(); }
+        }
+        assert_eq!(ticket.try_take().unwrap().unwrap(), b"01234567");
+        assert_eq!(ticket.wait(), Err(StreamError::ResultConsumed));
+        assert_eq!(engine.metrics().in_flight_bytes, 0);
+        fs::remove_file(path).unwrap();
+    }
+
+    #[test]
+    fn batch_backpressure_preserves_budget_until_results_are_taken() {
+        let path = sample_file("budget");
+        let engine = StreamingEngine::with_limits(1, StreamingLimits { max_in_flight_bytes: 8, max_in_flight_requests: 2 }).unwrap();
+        assert!(matches!(engine.submit_batch(vec![request(&path, 0, 6), request(&path, 6, 6)]), Err(StreamError::QueueFull)));
+        assert_eq!(engine.metrics().in_flight_requests, 0);
+        let first = engine.submit(request(&path, 0, 8)).unwrap();
+        assert!(matches!(engine.submit(request(&path, 0, 1)), Err(StreamError::QueueFull)));
+        assert_eq!(first.wait().unwrap(), b"01234567");
+        assert_eq!(engine.submit(request(&path, 8, 8)).unwrap().wait().unwrap(), b"89ABCDEF");
+        fs::remove_file(path).unwrap();
+    }
+
+    #[test]
+    fn invalid_ranges_and_shutdown_always_finish_tickets() {
+        let path = sample_file("shutdown");
+        let mut engine = StreamingEngine::new(1);
+        assert!(matches!(engine.submit(request(&path, u64::MAX, 2)), Err(StreamError::InvalidRange)));
+        assert_eq!(engine.submit(request(&path, 15, 2)).unwrap().wait(), Err(StreamError::InvalidRange));
+        let tickets = engine.submit_batch((0..32).map(|_| request(&path, 0, 16)).collect()).unwrap();
+        engine.shutdown();
+        for ticket in tickets {
+            match ticket.wait() {
+                Ok(bytes) => assert_eq!(bytes, b"0123456789ABCDEF"),
+                Err(error) => assert_eq!(error, StreamError::Cancelled),
+            }
+        }
+        assert!(matches!(engine.submit(request(&path, 0, 1)), Err(StreamError::QueueShutdown)));
+        assert_eq!(engine.metrics().in_flight_requests, 0);
+        fs::remove_file(path).unwrap();
+    }
 
     #[test]
     fn async_streaming_engine_reads_exact_9fpr_and_rds5_ranges() {

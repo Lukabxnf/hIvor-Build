@@ -1,58 +1,110 @@
-# hIvor: port nativo independente para Windows x64
+# hIvor — port próprio Windows x64 / DirectX 12
 
-Projeto do port próprio em Rust e C++20, com DirectX 12, DirectStorage,
-XAudio2, entrada Win32 e contratos de compatibilidade Xbox implementados
-no código-fonte. **A árvore atual não inclui MiniXS nem sua dependência LARP.**
+Implementação independente em Rust e C++20, com APIs públicas e SDKs oficiais. O produto de desenvolvimento é um executável Windows x64 e suas dependências permitidas. Não utiliza código, runtime, shaders substitutos ou DLLs modificadas de outros ports.
 
-## Dois executáveis de referência
+**O motor original ainda não inicia e não há jogabilidade comprovada.** Compilação, reconhecimento de arquivos e testes desktop não estabelecem compatibilidade com interfaces proprietárias de console. O modo padrão informa os contratos ausentes antes de executar callbacks TLS ou o ponto de entrada do motor. Não devolve sucesso artificial para esses contratos.
 
-A análise foi feita de forma somente-leitura; nenhum executável original foi
-alterado ou publicado no repositório.
+## Componentes implementados
 
-| Executável | Bytes | DLLs importadas | Símbolos importados | Entrada RVA |
-|---|---:|---:|---:|---:|
-| game_scarlett_master.exe | 120181760 | 68 | 587 | 0x56a1ec8 |
-| GTA6_Native.exe | 120217600 | 69 | 588 | 0xb06d000 |
+| Área | Implementação e validação disponível |
+| --- | --- |
+| Gráficos | Dispositivo, filas, fences e apresentação D3D12; timeline monotônica, espera antes de reutilizar allocators, retenção de uploads até conclusão e detecção de device removal. |
+| Memória gráfica | D3D12MemoryAllocator compilado das fontes oficiais; criação de recursos, orçamento DXGI e vida útil conjunta de recurso/alocação/allocator. O orçamento depende do adaptador detectado. |
+| Texturas desktop | DirectXTex + DirectXMath + DirectX-Headers compilados; DDS, mipmaps, conversões e BCn; uploads com footprints D3D12. O teste compara bytes de uma textura 7×5 e seus mipmaps após upload/readback, arrays, cubemaps, volumes 3D e transferências GPU BC1/3/5/7. Isso não decodifica tiling proprietário de console. |
+| FidelityFX desktop | Loader e upscaler oficiais AMD com versão/hash fixados; ponte C++ sobre a API pública. O self-test cria um contexto FSR 3.1.6, despacha dois frames e confere o readback. A execução com color/depth/motion vectors do motor ainda depende da integração dele. |
+| Memória CPU | Alocação alinhada com verificação de overflow, páginas compartilhadas/aliasing por APIs Windows, rollback de falhas e heap de áudio alinhado. |
+| Streaming | Filas com prioridades, limites configuráveis de requests/bytes, admissão de lotes, cancelamento, encerramento e estado explícito de resultado consumido. DirectStorage 1.4.0 executa leitura real de arquivo e round-trips GDeflate/Zstd. Não presume que RPF/TTPF usem esses codecs. |
+| HTTP | DLL libHttpClient oficial compilada a partir das fontes fixadas, com WinHTTP, XAsync, XTaskQueue, WebSockets e gzip. Sem reimplementação incompleta dos callbacks. Testes de ciclo de vida/cleanup e HTTP loopback verificam comportamentos concretos; não certificam todas as APIs upstream. |
+| Áudio | Mixer PCM f32 por frames completos, controle/liberação de vozes e XAudio2.9 com submissão real de buffers. Amostras permanecem alocadas até consumo ou destruição sincronizada da voz. |
+| Entrada | XInput, botões, deadzones, gatilhos, vibração, teclado e cursor Windows. A sondagem GameInput usa apenas a factory pública nomeada; não interpreta um ordinal desconhecido nem representa integração completa de GameInput. |
+| PE e inicialização | Parser PE32+ com limites/overflows, relocations, imports normais/tardios, exports e forwarders. Mapeamento de diagnóstico com vida útil dos recursos e contratos explícitos; sem TLS estático fictício via TlsSetValue nem instalação de hooks XMem presumidos. |
 
-O segundo executável contém seções adicionais (.ntext, .ndata e .rsrc), ponto
-de entrada modificado e importações diferentes. Ele deve ser tratado como
-**candidato alterado**, não como segunda versão original comprovada.
-Metadados em `spec/engine-executables.json`, `spec/original-pe.json` e
-`spec/windows-preflight.json`.
+As implementações públicas são reutilizáveis pelos subsistemas próprios. A quantidade de símbolos com nomes correspondentes não comprova ABI do motor original.
 
-## Código e serviços
+## Dependências reproduzíveis
 
-- `src/platform`: loader PE32+, TLS/SEH, realocação e contratos de importação.
-- `src/graphics`: renderer D3D12 e novo controlador de configurações próprio,
-  em `src/graphics/settings.rs` (F10 gráficos, F3 desempenho).
-- `src/xbox`: pontes Xbox implementadas no projeto.
-- `src/input`, `src/audio`, `src/memory`, `src/streaming`: subsistemas próprios.
-- `native/sdk_bridge.cpp`: ponte nativa C++20.
-- `reference/sdk`: DirectX-Headers, DirectXMath, DirectXTex,
-  D3D12MemoryAllocator, DirectStorage, FidelityFX e libHttpClient.
-- `build-deps` e `tools/prepare_build.py`: versões, hashes e preparação de SDKs.
-- `tools/game_install.py`: confere os arquivos existentes na instalação,
-  sem copiar executáveis ou arquivos proprietários para o GitHub.
+O script obtém os pacotes oficiais e confere os hashes registrados em `AGENTS.md`:
 
-## Menu gráfico
+- Microsoft.Direct3D.D3D12 **1.620.2**: `D3D12/D3D12Core.dll` para o Agility SDK. A camada de debug não é uma dependência obrigatória do pacote Release.
+- Microsoft.Direct3D.DirectStorage **1.4.0**: `dstorage.dll` e `dstoragecore.dll` x64.
+- libHttpClient: fontes oficiais já presentes em `reference/sdk/libHttpClient`, com zlib no commit/hash fixado pelo build upstream.
+- DirectXTex, DirectXMath, DirectX-Headers e D3D12MemoryAllocator: fontes fixadas em `reference/sdk/`, vinculadas estaticamente onde aplicável.
+- FidelityFX: loader e upscaler DX12 assinados pela AMD, do commit `7539ae8b6568ad29ed78a753404351daf3b5cca7`, com SHA-256 e licença de redistribuição verificados. São binários oficiais; o projeto compila a ponte de integração. O snapshot público não fornece o pipeline necessário para reconstruir todas as permutações de shaders desses providers.
+- CRT Visual C++: apenas DLLs Release realmente importadas e permitidas para redistribuição, obtidas do toolchain de build.
 
-O modelo **próprio** mantém opções de resolução, FPS, VSync, detalhes de
-textura, upscaling, frame generation, Reflex, TAA, motion blur e gamma.
-O suporte integral a efeitos e menus na execução do jogo depende da integração
-do novo renderer; valores de preferência não devem ser anunciados como
-efeitos em funcionamento antes disso. As opções já existentes nos arquivos
-`config/game/controls.ini` e `config/game/options.ini` foram mantidas.
+`tools/verify_package.py` verifica arquitetura, dependências estáticas/tardias/forwarders, exports HTTP, hashes das DLLs fixadas, licenças e fechamento do pacote. Reconhecer imports não prova autenticidade de uma DLL arbitrária: a origem oficial e os hashes são verificados separadamente.
 
-## Build Windows
+O Rust 1.98.1 e as fontes das 18 dependências estão fixados em `rust-toolchain.toml`, `Cargo.lock` e no arquivo público LFS de `build-deps/`. `tools/prepare_build.py --vendor-only` restaura e verifica cada fonte pelo checksum; o build usa Cargo offline. `tools/dependencies.ps1` obtém somente os SDKs e redistribuíveis efetivamente usados pela integração atual.
 
-Pré-requisitos: Windows x64, Python 3.12+, Rust 1.98.1, Visual Studio 2022
-C++ Build Tools, CMake e Git LFS.
+O build x64 não usa instruções AVX-512 nem tuning para a CPU do servidor. A detecção de CPU é feita em tempo de execução. Nenhuma medição de FPS no Xeon Broadwell/RTX 5060 é inferida dos testes WARP.
 
-1. `git lfs pull`
-2. `.\build-windows.ps1`
-3. Artefato: `dist/Windows-x64.zip`
+## Build e pacote
 
-O GitHub Actions faz checkout completo, executa testes e compila o executável
-com os SDKs oficiais. Os arquivos legítimos do jogo permanecem na instalação
-do usuário, fora do repositório. Compilação de código e jogabilidade são
-verificações diferentes: a primeira não substitui testes do jogo.
+Pré-requisitos: Windows x64, Rust 1.98.1, Visual Studio 2022 com ferramentas C++ e Windows SDK, CMake, PowerShell 7 e Python x64.
+
+```powershell
+.\build-windows.ps1 -RunSelfTest -Warp
+```
+
+O build local também aceita LLVM/clang-cl com Ninja e um SDK/CRT x64 no layout xwin. Coloque `clang-cl.exe`, `lld-link.exe`, CMake, Ninja e Python no PATH do processo e informe as pastas explicitamente:
+
+```powershell
+.\build-windows.ps1 -Toolchain ClangCL -SdkRoot "$env:USERPROFILE\.xwin" -CrtDirectory "$env:SystemRoot\System32" -RunSelfTest
+```
+
+O diretório de CRT fornece somente as DLLs Release realmente importadas, cuja assinatura Microsoft e arquitetura x64 são verificadas. O script restaura as variáveis de compilação ao terminar. O Actions continua usando Visual Studio 2022.
+
+Execute `git lfs pull --include=build-deps/rust-vendor.zip` após clonar para obter o arquivo público de dependências Rust.
+
+O script resolve dependências, compila libHttpClient e Rust/C++ em Release, roda testes, verifica e cria:
+
+- `dist/Windows-x64.zip`
+- `dist/SHA256SUMS.txt`
+
+O ZIP contém o runtime, DLLs oficiais necessárias, licenças e checksums internos. Não contém o executável original, os recursos do jogo, shaders de outros ports ou dumps. Os SDKs, `Cargo.lock`, `spec/` e `tools/` permanecem no repositório; o checkout CI é completo. Nenhum executável original é necessário para estes testes. O repositório contém somente os metadados dos dois executáveis em `spec/engine-executables.json`; o segundo é identificado como modificado, sem equivalência presumida com o original.
+
+O Actions usa `windows-2022` com o gerador CMake **Visual Studio 17 2022**. Publica uma **prerelease de desenvolvimento por commit** somente após passar os gates. A página de cada execução fornece a evidência dessa versão específica; o texto deste README não substitui uma execução concluída.
+
+## Configurações existentes
+
+`src/graphics/settings.rs`, `config/game/controls.ini` e `config/game/options.ini` permanecem preservados. O teste explícito de apresentação mantém o menu Win32 F10 e a leitura de desempenho F3. As opções de upscaling, texturas, frame generation, Reflex, TAA e motion blur continuam preferências; sua presença no menu não significa integração desses efeitos ao motor. O estado de teclado, foco e menu pertence a cada janela, e o encerramento aguarda a liberação do renderer antes de destruir o HWND.
+
+## Uso
+
+Extraia o pacote validado na pasta escolhida, como `C:\Games\GTA VI`, preservando o subdiretório `D3D12/`. Para instalação pelo script, use explicitamente `-Install -GameDir`; o build comum não altera a instalação do jogo.
+
+```powershell
+.\hIvor.exe --mode self-test --warp
+.\hIvor.exe --mode self-test
+.\hIvor.exe --mode inspect --exe "C:\Games\game_scarlett_master.exe"
+.\hIvor.exe --mode probe-load --exe "C:\Games\game_scarlett_master.exe"
+.\hIvor.exe --mode launch --dry-run --game-dir "C:\Games\GTA VI" --exe "C:\Games\game_scarlett_master.exe"
+```
+
+`self-test` valida componentes desktop. DirectStorage/HTTP ausentes ou resultados incorretos falham o teste. Sem endpoint de áudio, a verificação física é marcada **SKIP**; inicialização de XAudio2 ou polling de controles não são comprovação de som audível ou entrada física. `probe-load`/`--dry-run` não executam o motor. `dx12-smoke` permanece um teste explícito de apresentação, não um jogo nem modo padrão.
+
+O script executa o self-test com um monitor Windows que registra exceção, parâmetros de fast-fail, módulo e pilha no terminal. Mantém o resultado real do processo e o timeout, sem criar dumps. As DLLs DirectStorage precisam ficar junto do executável, conforme o mecanismo de localização do loader oficial.
+
+`--version` informa a versão do hIvor. `--check-startup` verifica o hash original e os contratos de inicialização e retorna erro enquanto contratos obrigatórios estiverem ausentes. Dois cliques executam a verificação de integração e mostram um único erro legível quando faltam dependências/contratos. Modos CLI não abrem diálogos modais de erro.
+
+## O que falta para o motor original
+
+- Contratos autorizados de D3D12.X/ID3D12DeviceX, XMem/XALLOC e hooks, XG/tiling, XboxBvhBuilder, XCRDAPI/IDStorageFactoryX, DSP/áudio e interfaces GameInput/GDK na versão importada pelo motor.
+- Bootstrap autorizado do processo, TLS estático por thread, load configuration/CFG e semântica do ponto de entrada. Saltar para um endereço PE usando o processo do launcher não implementa essas responsabilidades.
+- Decodificação documentada/autorizada dos recursos originais, shaders, texturas e geometria. `9FPR` e `RDS5` são apenas cabeçalhos observados.
+- Vídeo Bink com SDK/licença adequados e equivalência comprovada das interfaces; uma `bink2w64.dll` com imports independentes não comprova essa equivalência.
+- FidelityFX: conectar os recursos e a cadência reais do motor ao provider desktop; comprovar os contratos das chamadas originais. O teste FSR desktop não demonstra upscaling, frame generation ou denoising ativos no jogo.
+- Completar a renderização de geometria e os pipelines/shaders do motor, a integração completa de GameInput, áudio espacial e sincronização audiovisual. A implementação desktop atual não cobre essas funcionalidades.
+- Execução autorizada no hardware real para validar água, terreno, vegetação, iluminação, LOD, áudio, entrada, estabilidade e frametime. WARP e testes sintéticos não fornecem essa evidência.
+
+Não há porcentagem de conclusão nem alegação de port jogável. Esses requisitos não impedem o desenvolvimento e os testes dos componentes desktop independentes.
+
+## Referências técnicas
+
+- [D3D12 command allocator e sincronização](https://learn.microsoft.com/windows/win32/api/d3d12/nf-d3d12-id3d12commandallocator-reset)
+- [DirectXTex: criação e upload de texturas](https://github.com/microsoft/DirectXTex/wiki/CreateTexture)
+- [DirectStorage oficial](https://github.com/microsoft/DirectStorage)
+- [XAudio2: submissão e vida útil de buffers](https://learn.microsoft.com/windows/win32/api/xaudio2/nf-xaudio2-ixaudio2sourcevoice-submitsourcebuffer)
+- [Formato PE/COFF](https://learn.microsoft.com/windows/win32/debug/pe-format)
+
+Licenças e commits upstream: `THIRD_PARTY_NOTICES.txt`. As extensões locais de retenção de heaps em D3D12MemoryAllocator foram preservadas e identificadas como modificações do projeto. O código próprio mantém a licença existente em `LICENSE`.

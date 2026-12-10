@@ -3,13 +3,13 @@
 //! Every imported DLL and symbol is classified honestly:
 //! - `NativeSystem`: resolved directly from Windows System32 (or Windows GameInput runtime).
 //! - `ImplementedBridge`: documented C API implemented independently in our Rust runtime
-//!   (e.g., WinHTTP-backed `libHttpClient.GDK.dll`, DirectStorage, D3D12 root signature, XMem core).
+//!   under its own public desktop contract, never inferred from a console import name.
 //! - `ProvisionalXboxBridge`: console-specific Scarlett API whose exact C/COM call-site layout
-//!   requires binary verification against the full 120 MB `game_scarlett_master.exe`.
+//!   requires authorized documentation and integration verification.
 //! - `CleanRedistributableRequired`: requires an unmodified official PC redistributable DLL
 //!   (explicitly rejecting tainted third-party copies importing `gta6_runtime.dll`).
 //! - `UnimplementedXboxAbi`: undocumented Scarlett-only COM/C++ class ABI; bound to per-symbol
-//!   executable x64 diagnostic traps returning `E_NOTIMPL (0x80004001)`.
+//!   unresolved in diagnostic maps; never invoked under an invented return convention.
 
 use super::pe::{ImportSymbol, PeImage};
 
@@ -63,131 +63,67 @@ impl ImportAuditReport {
     }
 }
 
-/// Classify a single `(dll, symbol)` pair using documented Windows desktop vs Scarlett API boundaries.
+/// Classify contracts without loading DLLs or treating matching export names as ABI proof.
+/// Public PC APIs can be consumed directly by our own desktop code. Redirecting a
+/// console import requires an authorized contract for the originating SDK version.
 pub fn classify_import(dll: &str, symbol: &ImportSymbol) -> ContractStatus {
     let dll_lower = dll.to_ascii_lowercase();
-    let sym_name = match symbol {
-        ImportSymbol::Named { name, .. } => Some(name.as_str()),
-        ImportSymbol::Ordinal { .. } => None,
-    };
-
+    let pending = |subsystem, note| ContractStatus::ProvisionalXboxBridge { subsystem, note };
     match dll_lower.as_str() {
-        "d3d12_xs.dll" => match sym_name {
-            Some("D3D12SerializeVersionedRootSignature") => ContractStatus::ImplementedBridge {
-                subsystem: "xbox/d3d12_xs",
-                target: "d3d12.dll!D3D12SerializeVersionedRootSignature",
-            },
-            Some("D3D12ConfigureVirtualMemoryX") => ContractStatus::ProvisionalXboxBridge {
-                subsystem: "xbox/d3d12_xs",
-                note: "Scarlett VM config struct layout requires binary call-site verification",
-            },
-            Some("D3D12XboxCreateDevice") => ContractStatus::ProvisionalXboxBridge {
-                subsystem: "xbox/d3d12_xs",
-                note: "Returns shared desktop ID3D12Device for standard IIDs; ID3D12DeviceX Scarlett COM vtable unverified",
-            },
-            _ => ContractStatus::UnimplementedXboxAbi {
-                subsystem: "xbox/d3d12_xs",
-                reason: "Undocumented d3d12_xs.dll symbol",
-            },
+        "d3d12_xs.dll" => pending("graphics", "Requires authorized Scarlett D3D12 device/vtable, VM and root-signature contracts; a desktop export with the same name is insufficient"),
+        "xmem.dll" => pending("memory", "Requires authorized XALLOC_ATTRIBUTES, parameter order, physical-page, hook and ownership contracts"),
+        "xcrdapi.dll" => pending("streaming", "Requires authorized IDStorageFactoryX/queue IIDs, vtables, request layouts and proprietary codec contracts"),
+        "libhttpclient.gdk.dll" => pending("http", "Official desktop libHttpClient is compiled and tested separately; compatibility with the imported GDK version has not been established"),
+        "bink2scarlett.dll" => ContractStatus::UnimplementedXboxAbi {
+            subsystem: "video", reason: "Requires licensed Bink SDK and authorized Scarlett-to-PC interface/format compatibility; bink2w64.dll is not an automatic replacement",
         },
-        "xmem.dll" => match sym_name {
-            Some(
-                "XMemAlloc"
-                | "XMemAllocDefault"
-                | "XMemFree"
-                | "XMemFreeDefault"
-                | "XMemVirtualAlloc"
-                | "XMemGetWorkingSetStatistics"
-                | "XMemIsToolsMemAvailable",
-            ) => ContractStatus::ImplementedBridge {
-                subsystem: "xbox/xmem",
-                target: "gta_vi_native::xbox::xmem::abi",
-            },
-            Some(
-                "XMemAllocatePhysicalPages"
-                | "XMemFreePhysicalPages"
-                | "XMemMapPhysicalPages"
-                | "XMemMapPhysicalPagesScatter"
-                | "XMemTransferMemory",
-            ) => ContractStatus::ProvisionalXboxBridge {
-                subsystem: "xbox/xmem",
-                note: "Backed by Windows VirtualAlloc2+MapViewOfFile3 shared aliasing; NDA Scarlett parameter order requires call-site verification",
-            },
-            _ => ContractStatus::UnimplementedXboxAbi {
-                subsystem: "xbox/xmem",
-                reason: "Unknown xmem.dll symbol",
-            },
+        "xg_xs.dll" => pending("textures", "Requires authorized Scarlett swizzle/tiling, texture descriptors and XGTextureAddressComputer COM layout"),
+        "xboxbvhbuilder.dll" => pending("raytracing", "Requires authorized C++ MSVC class ABI and acceleration-structure conversion contracts; DXR size estimates are not a replacement"),
+        "amd_fidelityfx_loader_xbox.dll" => pending("fidelityfx", "Requires authorized Xbox descriptors/providers and engine color/depth/motion-vector integration; desktop provider availability does not establish Xbox equivalence"),
+        "acphal.dll" | "xapu.dll" | "chad.dll" => pending("audio", "Requires authorized DSP command formats, codec behavior, context layouts and synchronization contracts; XAudio2 is a desktop backend only"),
+        "gameinput.dll" if matches!(symbol, ImportSymbol::Ordinal { .. }) => pending("input", "GameInput ordinal ABI/version must be established from the authorized SDK; the public desktop factory alone does not verify a console ordinal"),
+        "kernel32.dll" | "kernelbase.dll" | "ntdll.dll" | "user32.dll" | "gdi32.dll"
+        | "advapi32.dll" | "ole32.dll" | "oleaut32.dll" | "shell32.dll" | "shlwapi.dll"
+        | "ws2_32.dll" | "winhttp.dll" | "winmm.dll" | "bcrypt.dll" | "crypt32.dll"
+        | "secur32.dll" | "rpcrt4.dll" | "version.dll" | "setupapi.dll" | "cfgmgr32.dll"
+        | "dxgi.dll" | "d3d12.dll" | "d3d11.dll" | "d3dcompiler_47.dll"
+        | "xaudio2_9.dll" | "xinput1_4.dll" | "gameinput.dll" | "combase.dll"
+        | "ucrtbase.dll" | "msvcp140.dll" | "vcruntime140.dll" | "vcruntime140_1.dll"
+        | "concrt140.dll" => ContractStatus::NativeSystem,
+        name if name.starts_with("api-ms-win-") || name.starts_with("ext-ms-win-") => ContractStatus::NativeSystem,
+        _ => ContractStatus::UnimplementedXboxAbi {
+            subsystem: "platform", reason: "Dependency contract is not registered; do not assume an arbitrary module is a Windows system API",
         },
-        "xcrdapi.dll" => match sym_name {
-            Some("DStorageGetFactory") => ContractStatus::ImplementedBridge {
-                subsystem: "xbox/dstorage",
-                target: "dstoragecore.dll + dstorage.dll!DStorageGetFactory",
-            },
-            _ => ContractStatus::UnimplementedXboxAbi {
-                subsystem: "xbox/dstorage",
-                reason: "Undocumented XCRDAPI.dll symbol",
-            },
-        },
-        "gameinput.dll" => ContractStatus::NativeSystem,
-        "libhttpclient.gdk.dll" => match sym_name {
-            Some(name) if crate::xbox::http_client::abi::resolve_symbol(name).is_some() => {
-                ContractStatus::ImplementedBridge {
-                    subsystem: "xbox/http_client",
-                    target: "gta_vi_native::xbox::http_client (independent WinHTTP backend)",
-                }
-            }
-            _ => ContractStatus::UnimplementedXboxAbi {
-                subsystem: "xbox/http_client",
-                reason: "Unmapped libHttpClient.GDK.dll symbol",
-            },
-        },
-        "bink2scarlett.dll" => ContractStatus::CleanRedistributableRequired {
-            candidate_dll: "bink2w64.dll",
-            subsystem: "xbox/bink2",
-        },
-        "xg_xs.dll" => match sym_name {
-            Some("XGSuggestSwizzleMode") => ContractStatus::ProvisionalXboxBridge {
-                subsystem: "xbox/xg_xs",
-                note: "XG_TEXTURE2D_DESC layout vs Scarlett ABI requires call-site verification",
-            },
-            _ => ContractStatus::UnimplementedXboxAbi {
-                subsystem: "xbox/xg_xs",
-                reason: "Raw Scarlett XGTextureAddressComputer COM vtable differs from Rust XgTextureComputer API",
-            },
-        },
-        "xboxbvhbuilder.dll" => ContractStatus::UnimplementedXboxAbi {
-            subsystem: "xbox/bvh_builder",
-            reason: "Raw C++ MSVC Scarlett XboxBvhBuilder class ABI; use gta_vi_native::xbox::bvh_builder for DXR 1.1",
-        },
-        "amd_fidelityfx_loader_xbox.dll" => ContractStatus::ImplementedBridge {
-            subsystem: "xbox/ffx",
-            target: "gta_vi_native::xbox::ffx::abi (returns NO_PROVIDER until clean desktop FFX DLL is bound)",
-        },
-        "acphal.dll" => ContractStatus::ProvisionalXboxBridge {
-            subsystem: "xbox/audio_xbox",
-            note: "APU heap & SHAPE context pool; console DSP microcode unavailable on desktop",
-        },
-        "xapu.dll" => ContractStatus::ProvisionalXboxBridge {
-            subsystem: "xbox/audio_xbox",
-            note: "Command/result ring modeled; hardware APU microcode returns E_NOTIMPL",
-        },
-        "chad.dll" => ContractStatus::ProvisionalXboxBridge {
-            subsystem: "xbox/audio_xbox",
-            note: "Session manager modeled; Scarlett DSP opcodes return E_NOTIMPL",
-        },
-        _ => ContractStatus::NativeSystem,
     }
+}
+
+/// Refuse execution before TLS callbacks or IAT calls when any ABI is unverified.
+/// This does not prevent independent desktop subsystems from being exercised.
+pub fn validate_execution_contracts(report: &ImportAuditReport) -> Result<(), String> {
+    let mut missing = std::collections::BTreeMap::new();
+    for c in &report.contracts {
+        let reason = match &c.status {
+            ContractStatus::ProvisionalXboxBridge { note, .. } => *note,
+            ContractStatus::UnimplementedXboxAbi { reason, .. } => *reason,
+            ContractStatus::CleanRedistributableRequired { .. } => "An official redistributable and its versioned interface contract must be validated",
+            _ => continue,
+        };
+        missing.entry(c.dll.to_ascii_lowercase()).or_insert(reason);
+    }
+    if missing.is_empty() { return Ok(()); }
+    let details = missing.iter().map(|(dll, reason)| format!("  {dll}: {reason}")).collect::<Vec<_>>().join("\n");
+    Err(format!("Engine execution is not implemented for these {} dependency contracts:\n{}\nNo TLS callback or engine entry point was executed. Desktop self-tests remain available with --mode self-test.", missing.len(), details))
 }
 
 /// Audit all static imports of a parsed PE32+ image.
 pub fn audit_pe_imports(pe: &PeImage) -> ImportAuditReport {
     let mut report = ImportAuditReport {
-        total_modules: pe.imports.len(),
+        total_modules: pe.all_imports().count(),
         total_symbols: pe.import_symbol_count(),
         ..Default::default()
     };
 
-    for module in &pe.imports {
+    for module in pe.all_imports() {
         for sym in &module.symbols {
             let status = classify_import(&module.dll, sym);
             match &status {
@@ -238,7 +174,7 @@ mod tests {
                 iat_rva: 0,
             },
         );
-        assert!(matches!(root_sig, ContractStatus::ImplementedBridge { .. }));
+        assert!(matches!(root_sig, ContractStatus::ProvisionalXboxBridge { .. }));
 
         let xbox_dev = classify_import(
             "d3d12_xs.dll",
@@ -259,7 +195,7 @@ mod tests {
                 iat_rva: 0,
             },
         );
-        assert!(matches!(http, ContractStatus::ImplementedBridge { .. }));
+        assert!(matches!(http, ContractStatus::ProvisionalXboxBridge { .. }));
 
         let bink = classify_import(
             "Bink2Scarlett.dll",
@@ -270,10 +206,7 @@ mod tests {
         );
         assert!(matches!(
             bink,
-            ContractStatus::CleanRedistributableRequired {
-                candidate_dll: "bink2w64.dll",
-                ..
-            }
+            ContractStatus::UnimplementedXboxAbi { .. }
         ));
     }
 
@@ -291,8 +224,9 @@ mod tests {
         let report = audit_pe_imports(&pe);
         assert_eq!(report.total_modules, 2);
         assert_eq!(report.total_symbols, 2);
-        assert_eq!(report.implemented_bridge_symbols, 1);
-        assert_eq!(report.unimplemented_xbox_symbols, 1);
+        assert_eq!(report.implemented_bridge_symbols, 0);
+        assert_eq!(report.provisional_xbox_symbols, 2);
+        assert!(validate_execution_contracts(&report).is_err());
     }
 
     #[test]

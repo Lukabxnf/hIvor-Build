@@ -1,9 +1,10 @@
-//! Xbox DirectStorage (`XCRDAPI.dll` -> `DStorageGetFactory`) & Official DirectStorage 1.4.0
-//! (`reference/sdk/DirectStorage/include/dstorage.h` & `dstorageerr.h`) interface.
+//! Desktop DirectStorage 1.4.0 contracts and import-boundary diagnostics.
+//! Public definitions come from `reference/sdk/DirectStorage/include/dstorage.h`
+//! and `dstorageerr.h`; no console COM vtable equivalence is assumed.
 //!
 //! Aligns enum sizes and constants strictly with Microsoft DirectStorage 1.4.0 (`DSTORAGE_SDK_VERSION = 400`):
 //! - `DSTORAGE_REQUEST_SOURCE_TYPE` (`u64`) and `DSTORAGE_REQUEST_DESTINATION_TYPE` (`u64`)
-//! - `DSTORAGE_COMPRESSION_FORMAT` (`None`, `GDeflate`, `Zstd`, custom Xbox `0x80+`)
+//! - `DSTORAGE_COMPRESSION_FORMAT` (`None`, `GDeflate`, `Zstd`, application-defined custom `0x80+`)
 //! - `DSTORAGE_GACL_SHUFFLE_TRANSFORM_TYPE` (`None`, `Bc1`, `Bc3`, `Bc4`, `Bc5`, `Bc7`)
 //! - Full `dstorageerr.h` HRESULT decoding
 //! - Real `XCRDAPI.dll!DStorageGetFactory` COM IID-inspecting bridge that loads verified official
@@ -36,7 +37,7 @@ pub const IID_IDSTORAGE_CUSTOM_DECOMPRESSION_QUEUE: [u8; 16] = [
 
 /// Official desktop `IDStorageCustomDecompressionQueue1` IID (`dstorage.h`).
 pub const IID_IDSTORAGE_CUSTOM_DECOMPRESSION_QUEUE1: [u8; 16] = [
-    0x69, 0x14, 0xd7, 0x0d, 0x5f, 0x56, 0x2d, 0x48, 0xa9, 0x04, 0x9b, 0x40, 0x41, 0xbd, 0x95, 0xbe,
+    0xc9, 0xc6, 0x47, 0x0d, 0x1a, 0xe6, 0x06, 0x47, 0x93, 0xb4, 0x68, 0xbf, 0xe3, 0xf4, 0xaa, 0x4a,
 ];
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
@@ -106,48 +107,53 @@ pub fn decode_dstorage_hresult(hr: u32) -> &'static str {
         0x8000_4001 => "E_NOTIMPL (check dstoragecore.dll presence or BypassIO/OS support)",
         0x8000_4002 => "E_NOINTERFACE (requested COM IID not exposed by desktop dstorage.dll)",
         0x8007_0057 => "E_INVALIDARG",
-        0x8924_0001 => "E_DSTORAGE_ALREADYRUNNING",
-        0x8924_0002 => "E_DSTORAGE_NOTRUNNING",
-        0x8924_0003 => "E_DSTORAGE_INVALIDCLUSTERFACTOR",
-        0x8924_0004 => "E_DSTORAGE_NTSTATUS_ERROR",
-        0x8924_0005 => "E_DSTORAGE_INVALIDSWIZZLEMODE",
-        0x8924_0006 => "E_DSTORAGE_INVALIDREQUESTSIZE",
-        0x8924_0007 => "E_DSTORAGE_INVALIDPRIORITY",
-        0x8924_0008 => "E_DSTORAGE_INVALIDQUEUECAPACITY",
-        0x8924_0009 => "E_DSTORAGE_XVDNOTREGISTERED",
-        0x8924_000A => "E_DSTORAGE_UNSUPPORTEDFILE",
-        0x8924_000B => "E_DSTORAGE_INVALIDBCPACKMODE",
-        0x8924_000C => "E_DSTORAGE_INVALIDINTERMEDIATESIZE",
-        0x8924_000D => "E_DSTORAGE_SYSTEMNOTSUPPORTED",
-        0x8924_0010 => "E_DSTORAGE_STAGING_BUFFER_LOCKED",
-        0x8924_0011 => "E_DSTORAGE_INVALID_STAGING_BUFFER_SIZE",
-        0x8924_0012 => "E_DSTORAGE_STAGING_BUFFER_TOO_SMALL",
-        0x8924_0013 => "E_DSTORAGE_INVALID_FENCE",
-        0x8924_0014 => "E_DSTORAGE_INVALID_STATUS_ARRAY",
-        0x8924_0015 => "E_DSTORAGE_INVALID_MEMORY_QUEUE_PRIORITY",
-        0x8924_0020 => "E_DSTORAGE_DECOMPRESSION_ERROR",
-        0x8924_0021 => "E_DSTORAGE_ZLIB_BADHEADER",
-        0x8924_0022 => "E_DSTORAGE_ZLIB_BADDATA",
-        0x8924_0023 => "E_DSTORAGE_ZLIB_PARITY_FAIL",
-        0x8924_0024 => "E_DSTORAGE_BCPACK_BADHEADER",
-        0x8924_0025 => "E_DSTORAGE_BCPACK_BADDATA",
-        0x8924_0026 => "E_DSTORAGE_DECRYPTION_ERROR",
-        0x8924_0027 => "E_DSTORAGE_PASSTHROUGH_ERROR",
-        0x8924_0028 => "E_DSTORAGE_FILE_TOO_FRAGMENTED",
-        0x8924_0029 => "E_DSTORAGE_COMPRESSED_DATA_TOO_LARGE",
-        0x8924_0030 => "E_DSTORAGE_INVALID_DESTINATION_TYPE",
-        0x8924_0031 => "E_DSTORAGE_INVALID_SOURCE_TYPE",
-        0x8924_0032 => "E_DSTORAGE_INVALID_COMPRESSION_FORMAT",
-        0x8924_0039 => "E_DSTORAGE_END_OF_FILE",
-        0x8924_003A => "E_DSTORAGE_REQUEST_TOO_LARGE",
-        0x8924_003B => "E_DSTORAGE_ACCESS_VIOLATION",
-        0x8924_003C => "E_DSTORAGE_UNSUPPORTED_FILE",
-        0x8924_003D => "E_DSTORAGE_FILE_NOT_OPEN",
-        0x8924_003E => "E_DSTORAGE_RESERVED_FIELDS",
-        0x8924_003F => "E_DSTORAGE_INVALID_BCPACK_MODE",
-        0x8924_0040 => "E_DSTORAGE_INVALID_SWIZZLE_MODE",
-        0x8924_0041 => "E_DSTORAGE_INCOMPLETE_DESTINATION",
-        0x8924_0042 => "E_DSTORAGE_ZSTD_ERROR",
+        0x8924_0001 => "E_DSTORAGE_ALREADY_RUNNING",
+        0x8924_0002 => "E_DSTORAGE_NOT_RUNNING",
+        0x8924_0003 => "E_DSTORAGE_INVALID_QUEUE_CAPACITY",
+        0x8924_0004 => "E_DSTORAGE_XVD_DEVICE_NOT_SUPPORTED",
+        0x8924_0005 => "E_DSTORAGE_UNSUPPORTED_VOLUME",
+        0x8924_0007 => "E_DSTORAGE_END_OF_FILE",
+        0x8924_0008 => "E_DSTORAGE_REQUEST_TOO_LARGE",
+        0x8924_0009 => "E_DSTORAGE_ACCESS_VIOLATION",
+        0x8924_000A => "E_DSTORAGE_UNSUPPORTED_FILE",
+        0x8924_000B => "E_DSTORAGE_FILE_NOT_OPEN",
+        0x8924_000C => "E_DSTORAGE_RESERVED_FIELDS",
+        0x8924_000D => "E_DSTORAGE_INVALID_BCPACK_MODE",
+        0x8924_000E => "E_DSTORAGE_INVALID_SWIZZLE_MODE",
+        0x8924_000F => "E_DSTORAGE_INVALID_DESTINATION_SIZE",
+        0x8924_0010 => "E_DSTORAGE_QUEUE_CLOSED",
+        0x8924_0011 => "E_DSTORAGE_INVALID_CLUSTER_SIZE",
+        0x8924_0012 => "E_DSTORAGE_TOO_MANY_QUEUES",
+        0x8924_0013 => "E_DSTORAGE_INVALID_QUEUE_PRIORITY",
+        0x8924_0014 => "E_DSTORAGE_TOO_MANY_FILES",
+        0x8924_0015 => "E_DSTORAGE_INDEX_BOUND",
+        0x8924_0016 => "E_DSTORAGE_IO_TIMEOUT",
+        0x8924_0017 => "E_DSTORAGE_INVALID_FILE_HANDLE",
+        0x8924_0018 => "E_DSTORAGE_DEPRECATED_PREVIEW_GDK",
+        0x8924_0019 => "E_DSTORAGE_XVD_NOT_REGISTERED",
+        0x8924_001A => "E_DSTORAGE_INVALID_FILE_OFFSET",
+        0x8924_001B => "E_DSTORAGE_INVALID_SOURCE_TYPE",
+        0x8924_001C => "E_DSTORAGE_INVALID_INTERMEDIATE_SIZE",
+        0x8924_001D => "E_DSTORAGE_SYSTEM_NOT_SUPPORTED",
+        0x8924_001F => "E_DSTORAGE_STAGING_BUFFER_LOCKED",
+        0x8924_0020 => "E_DSTORAGE_INVALID_STAGING_BUFFER_SIZE",
+        0x8924_0021 => "E_DSTORAGE_STAGING_BUFFER_TOO_SMALL",
+        0x8924_0022 => "E_DSTORAGE_INVALID_FENCE",
+        0x8924_0023 => "E_DSTORAGE_INVALID_STATUS_ARRAY",
+        0x8924_0024 => "E_DSTORAGE_INVALID_MEMORY_QUEUE_PRIORITY",
+        0x8924_0030 => "E_DSTORAGE_DECOMPRESSION_ERROR",
+        0x8924_0031 => "E_DSTORAGE_ZLIB_BAD_HEADER",
+        0x8924_0032 => "E_DSTORAGE_ZLIB_BAD_DATA",
+        0x8924_0033 => "E_DSTORAGE_ZLIB_PARITY_FAIL",
+        0x8924_0034 => "E_DSTORAGE_BCPACK_BAD_HEADER",
+        0x8924_0035 => "E_DSTORAGE_BCPACK_BAD_DATA",
+        0x8924_0036 => "E_DSTORAGE_DECRYPTION_ERROR",
+        0x8924_0037 => "E_DSTORAGE_PASSTHROUGH_ERROR",
+        0x8924_0038 => "E_DSTORAGE_FILE_TOO_FRAGMENTED",
+        0x8924_0039 => "E_DSTORAGE_COMPRESSED_DATA_TOO_LARGE",
+        0x8924_0040 => "E_DSTORAGE_INVALID_DESTINATION_TYPE",
+        0x8924_0041 => "E_DSTORAGE_FILEBUFFERING_REQUIRES_DISABLED_BYPASSIO",
+        0x8924_0042 => "E_DSTORAGE_SCRATCH_BUFFER_TOO_SMALL",
         _ => "UNKNOWN_DSTORAGE_HRESULT",
     }
 }
@@ -174,7 +180,7 @@ pub fn identify_dstorage_iid(guid_bytes: &[u8; 16]) -> &'static str {
     } else if guid_bytes == &IID_IDSTORAGE_CUSTOM_DECOMPRESSION_QUEUE1 {
         "IDStorageCustomDecompressionQueue1 (Desktop)"
     } else {
-        "Unknown/Scarlett IDStorageFactoryX* IID"
+        "Unknown IID (no documented desktop match)"
     }
 }
 
@@ -214,6 +220,10 @@ pub struct DStorageRequest {
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub enum DStorageError {
     QueueFull,
+    InvalidQueue,
+    SourceTypeMismatch,
+    InvalidSize,
+    UnsupportedShuffle,
     UnsupportedCompression(DStorageCompressionFormat),
     Stream(StreamError),
 }
@@ -221,7 +231,11 @@ pub enum DStorageError {
 impl fmt::Display for DStorageError {
     fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
         match self {
-            Self::QueueFull => write!(f, "DirectStorage queue capacity exceeded"),
+            Self::QueueFull => write!(f, "software streaming queue capacity exceeded"),
+            Self::InvalidQueue => write!(f, "software queue capacity must be nonzero"),
+            Self::SourceTypeMismatch => write!(f, "request source does not match queue source type"),
+            Self::InvalidSize => write!(f, "invalid range or uncompressed size for copy request"),
+            Self::UnsupportedShuffle => write!(f, "GACL shuffle requires the official DirectStorage backend"),
             Self::UnsupportedCompression(fmt) => {
                 write!(
                     f,
@@ -249,7 +263,8 @@ impl DStorageCompletion {
     }
 }
 
-/// Independent DirectStorage-compatible software submission queue backed by `StreamingEngine`.
+/// Application-owned uncompressed I/O fallback backed by `StreamingEngine`.
+/// This type is not an IDStorageQueue implementation and is never exposed as a COM ABI.
 pub struct SoftwareDStorageQueue {
     desc: DStorageQueueDesc,
     pending: Vec<DStorageRequest>,
@@ -270,12 +285,26 @@ impl SoftwareDStorageQueue {
     }
 
     pub fn enqueue_request(&mut self, req: DStorageRequest) -> Result<(), DStorageError> {
-        if self.pending.len() >= usize::from(self.desc.capacity.max(1)) {
-            return Err(DStorageError::QueueFull);
-        }
+        if self.desc.capacity == 0 { return Err(DStorageError::InvalidQueue); }
+        if self.pending.len() >= usize::from(self.desc.capacity) { return Err(DStorageError::QueueFull); }
         if req.compression != DStorageCompressionFormat::None {
             return Err(DStorageError::UnsupportedCompression(req.compression));
         }
+        if self.desc.compression_format != DStorageCompressionFormat::None {
+            return Err(DStorageError::UnsupportedCompression(self.desc.compression_format));
+        }
+        if self.desc.uses_gacl_shuffle || req.gacl_transform != DStorageGaclShuffleTransform::None {
+            return Err(DStorageError::UnsupportedShuffle);
+        }
+        let (source_type, bytes) = match &req.source {
+            DStorageSource::File { offset, size, .. } => {
+                if offset.checked_add(u64::from(*size)).is_none() { return Err(DStorageError::InvalidSize); }
+                (DStorageRequestSourceType::File, u64::from(*size))
+            }
+            DStorageSource::Memory(bytes) => (DStorageRequestSourceType::Memory, bytes.len() as u64),
+        };
+        if source_type != self.desc.source_type { return Err(DStorageError::SourceTypeMismatch); }
+        if bytes == 0 || bytes != u64::from(req.uncompressed_size) { return Err(DStorageError::InvalidSize); }
         self.pending.push(req);
         Ok(())
     }
@@ -285,25 +314,23 @@ impl SoftwareDStorageQueue {
         &mut self,
         engine: &StreamingEngine,
     ) -> Result<Vec<DStorageCompletion>, DStorageError> {
-        let mut completions = Vec::with_capacity(self.pending.len());
+        self.submitted_count.checked_add(self.pending.len() as u64).ok_or(DStorageError::QueueFull)?;
         let prio: StreamPriority = self.desc.priority.into();
+        let reads = self.pending.iter().filter_map(|req| match &req.source {
+            DStorageSource::File { path, offset, size } => Some(ReadRequest {
+                path: path.clone(), offset: *offset, length: *size as usize, priority: prio,
+            }),
+            DStorageSource::Memory(_) => None,
+        }).collect();
+        // Backpressure or shutdown leaves all pending requests untouched.
+        let mut tickets = engine.submit_batch(reads).map_err(DStorageError::Stream)?.into_iter();
+        let mut completions = Vec::with_capacity(self.pending.len());
         for req in self.pending.drain(..) {
-            match req.source {
-                DStorageSource::File { path, offset, size } => {
-                    let ticket = engine
-                        .submit(ReadRequest {
-                            path,
-                            offset,
-                            length: size as usize,
-                            priority: prio,
-                        })
-                        .map_err(DStorageError::Stream)?;
-                    completions.push(DStorageCompletion::Async(ticket));
-                }
-                DStorageSource::Memory(bytes) => {
-                    completions.push(DStorageCompletion::Immediate(bytes));
-                }
-            }
+            completions.push(match req.source {
+                DStorageSource::File { .. } => DStorageCompletion::Async(
+                    tickets.next().expect("batch admission returned one ticket per file")),
+                DStorageSource::Memory(bytes) => DStorageCompletion::Immediate(bytes),
+            });
             self.submitted_count += 1;
         }
         Ok(completions)
@@ -321,7 +348,7 @@ pub mod abi {
 
     const E_INVALIDARG: i32 = 0x8007_0057u32 as i32;
     const E_NOINTERFACE: i32 = 0x8000_4002u32 as i32;
-    #[cfg(not(all(windows, target_arch = "x86_64")))]
+    #[cfg(not(all(windows, target_arch = "x86_64", has_native_sdk_bridge)))]
     const E_NOTIMPL: i32 = 0x8000_4001u32 as i32;
 
     /// Intercept `XCRDAPI.dll!DStorageGetFactory(REFIID riid, void** ppv)`:
@@ -333,10 +360,9 @@ pub mod abi {
         riid: *const [u8; 16],
         ppv: *mut *mut c_void,
     ) -> i32 {
-        if riid.is_null() || ppv.is_null() {
-            return E_INVALIDARG;
-        }
+        if ppv.is_null() { return E_INVALIDARG; }
         unsafe { *ppv = std::ptr::null_mut() };
+        if riid.is_null() { return E_INVALIDARG; }
 
         let guid = unsafe { *riid };
         let label = identify_dstorage_iid(&guid);
@@ -354,82 +380,35 @@ pub mod abi {
             return E_NOINTERFACE;
         }
 
-        #[cfg(all(windows, target_arch = "x86_64"))]
+        #[cfg(all(windows, target_arch = "x86_64", has_native_sdk_bridge))]
         {
-            use crate::streaming::verify_dll_independence;
-            use windows::Win32::System::LibraryLoader::{
-                AddDllDirectory, GetProcAddress, LOAD_LIBRARY_SEARCH_DEFAULT_DIRS,
-                LOAD_LIBRARY_SEARCH_DLL_LOAD_DIR, LoadLibraryExW, SetDllDirectoryW,
-            };
-            use windows::core::{PCSTR, PCWSTR};
-
-            let search_dir = DSTORAGE_SEARCH_DIR
-                .get_or_init(|| Mutex::new(None))
-                .lock()
-                .ok()
-                .and_then(|g| g.clone());
-
-            let load_verified = |name: &str| -> Option<windows::Win32::Foundation::HMODULE> {
-                if let Some(ref dir) = search_dir {
-                    let dir_w: Vec<u16> = dir
-                        .to_string_lossy()
-                        .encode_utf16()
-                        .chain(std::iter::once(0))
-                        .collect();
-                    unsafe {
-                        let _ = AddDllDirectory(PCWSTR(dir_w.as_ptr()));
-                        let _ = SetDllDirectoryW(PCWSTR(dir_w.as_ptr()));
-                    }
-                    let full = dir.join(name);
-                    if full.is_file() {
-                        if verify_dll_independence(&full).is_err() {
-                            return None;
-                        }
-                        let w: Vec<u16> = full
-                            .to_string_lossy()
-                            .encode_utf16()
-                            .chain(std::iter::once(0))
-                            .collect();
-                        if let Ok(h) = unsafe {
-                            LoadLibraryExW(
-                                PCWSTR(w.as_ptr()),
-                                None,
-                                LOAD_LIBRARY_SEARCH_DLL_LOAD_DIR | LOAD_LIBRARY_SEARCH_DEFAULT_DIRS,
-                            )
-                        } {
-                            return Some(h);
-                        }
-                    }
+            use std::os::windows::ffi::OsStrExt;
+            unsafe extern "C" {
+                fn gta_ds_get_factory(directory: *const u16, iid: *const u8, factory: *mut *mut c_void) -> i32;
+            }
+            let directory = (|| -> Result<PathBuf, String> {
+                let configured = DSTORAGE_SEARCH_DIR.get_or_init(|| Mutex::new(None))
+                    .lock().map_err(|_| "DirectStorage search path lock poisoned".to_string())?.clone();
+                let directory = configured.or_else(|| std::env::current_exe().ok()?.parent().map(PathBuf::from))
+                    .ok_or("DirectStorage dependency directory unavailable")?;
+                crate::streaming::verified_directstorage_directory(&directory)
+            })();
+            match directory {
+                Ok(directory) => {
+                    let wide: Vec<u16> = directory.as_os_str().encode_wide().chain(Some(0)).collect();
+                    // This path now shares RNG preparation, loader ordering,
+                    // verified core identity and process-wide factory ownership
+                    // with the asynchronous desktop streaming context.
+                    unsafe { gta_ds_get_factory(wide.as_ptr(), guid.as_ptr(), ppv) }
                 }
-                let w: Vec<u16> = name.encode_utf16().chain(std::iter::once(0)).collect();
-                unsafe { LoadLibraryExW(PCWSTR(w.as_ptr()), None, LOAD_LIBRARY_SEARCH_DEFAULT_DIRS) }
-                    .ok()
-            };
-
-            let _core = load_verified("dstoragecore.dll");
-            let Some(ds_mod) = load_verified("dstorage.dll") else {
-                eprintln!(
-                    "[gta-vi-native][XCRDAPI] DStorageGetFactory({guid_str}): dstorage.dll unavailable"
-                );
-                return 0x8000_4001u32 as i32;
-            };
-            let Some(proc) =
-                (unsafe { GetProcAddress(ds_mod, PCSTR(c"DStorageGetFactory".as_ptr().cast())) })
-            else {
-                return E_NOINTERFACE;
-            };
-            type PfnGetFactory = unsafe extern "system" fn(*const [u8; 16], *mut *mut c_void) -> i32;
-            let get_factory: PfnGetFactory = unsafe { std::mem::transmute(proc) };
-            let hr = unsafe { get_factory(riid, ppv) };
-            eprintln!(
-                "[gta-vi-native][XCRDAPI] DStorageGetFactory({guid_str}, {label}) -> 0x{:08X} ({})",
-                hr as u32,
-                decode_dstorage_hresult(hr as u32)
-            );
-            hr
+                Err(reason) => {
+                    eprintln!("[gta-vi-native][DirectStorage] {reason}");
+                    0x8000_4001u32 as i32
+                }
+            }
         }
 
-        #[cfg(not(all(windows, target_arch = "x86_64")))]
+        #[cfg(not(all(windows, target_arch = "x86_64", has_native_sdk_bridge)))]
         {
             let _ = (label, guid_str);
             E_NOTIMPL
@@ -451,6 +430,44 @@ mod tests {
     use std::io::Write;
 
     #[test]
+    fn desktop_interface_ids_match_the_pinned_vendor_header() {
+        let header = include_str!("../../reference/sdk/DirectStorage/include/dstorage.h").to_ascii_lowercase();
+        for iid in [IID_IDSTORAGE_FACTORY, IID_IDSTORAGE_FACTORY1,
+            IID_IDSTORAGE_CUSTOM_DECOMPRESSION_QUEUE, IID_IDSTORAGE_CUSTOM_DECOMPRESSION_QUEUE1] {
+            let guid = format_guid(&iid);
+            let literal = format!("\"{}\"", guid.trim_matches(['{', '}']).to_ascii_lowercase());
+            assert!(header.contains(&literal), "desktop interface {guid} is absent from the pinned SDK");
+        }
+    }
+
+    #[test]
+    fn diagnostic_hresult_names_match_the_official_header() {
+        let header = include_str!("../../reference/sdk/DirectStorage/include/dstorageerr.h");
+        for line in header.lines().filter(|line| line.starts_with("#define E_DSTORAGE_")) {
+            let name = line.split_whitespace().nth(1).unwrap();
+            let hex = line.split("0x").nth(1).unwrap().split('L').next().unwrap();
+            let code = u32::from_str_radix(hex, 16).unwrap();
+            assert_eq!(decode_dstorage_hresult(code), name);
+        }
+    }
+
+    #[test]
+    fn software_copy_queue_rejects_size_source_and_shuffle_mismatches() {
+        let mut queue = SoftwareDStorageQueue::create(DStorageQueueDesc {
+            source_type: DStorageRequestSourceType::Memory, capacity: 2,
+            priority: DStoragePriority::Normal, compression_format: DStorageCompressionFormat::None,
+            uses_gacl_shuffle: false, name: "validation".into(),
+        });
+        let request = DStorageRequest { source: DStorageSource::Memory(vec![1; 8]),
+            compression: DStorageCompressionFormat::None, gacl_transform: DStorageGaclShuffleTransform::None,
+            uncompressed_size: 9 };
+        assert_eq!(queue.enqueue_request(request.clone()), Err(DStorageError::InvalidSize));
+        assert_eq!(queue.enqueue_request(DStorageRequest { uncompressed_size: 8, gacl_transform: DStorageGaclShuffleTransform::Bc7, ..request.clone() }), Err(DStorageError::UnsupportedShuffle));
+        assert_eq!(queue.enqueue_request(DStorageRequest { source: DStorageSource::File { path: PathBuf::from("unused"), offset: 0, size: 8 }, uncompressed_size: 8, ..request }), Err(DStorageError::SourceTypeMismatch));
+        assert_eq!(queue.pending.len(), 0);
+    }
+
+    #[test]
     fn dstorage_1_4_abi_sizes_and_iid_helpers_match_official_header() {
         assert_eq!(std::mem::size_of::<DStorageRequestSourceType>(), 8);
         assert_eq!(std::mem::size_of::<DStorageRequestDestinationType>(), 8);
@@ -466,7 +483,7 @@ mod tests {
             identify_dstorage_iid(&IID_IDSTORAGE_FACTORY1),
             "IDStorageFactory1 (Desktop 1.4.0)"
         );
-        assert_eq!(decode_dstorage_hresult(0x8924_0042), "E_DSTORAGE_ZSTD_ERROR");
+        assert_eq!(decode_dstorage_hresult(0x8924_0042), "E_DSTORAGE_SCRATCH_BUFFER_TOO_SMALL");
         assert!(abi::resolve_symbol("DStorageGetFactory").is_some());
     }
 
@@ -501,7 +518,11 @@ mod tests {
                 uncompressed_size: 5,
             })
             .unwrap();
-        queue
+        let mut memory_queue = SoftwareDStorageQueue::create(DStorageQueueDesc {
+            source_type: DStorageRequestSourceType::Memory,
+            ..queue.desc().clone()
+        });
+        memory_queue
             .enqueue_request(DStorageRequest {
                 source: DStorageSource::Memory(b"MEM_OK".to_vec()),
                 compression: DStorageCompressionFormat::None,
@@ -525,10 +546,18 @@ mod tests {
 
         let mut results = queue.submit(&engine).unwrap();
         assert_eq!(results.remove(0).wait().unwrap(), b"CHUNK");
-        assert_eq!(results.remove(0).wait().unwrap(), b"MEM_OK");
-        assert_eq!(queue.submitted_count(), 2);
+        assert_eq!(memory_queue.submit(&engine).unwrap().remove(0).wait().unwrap(), b"MEM_OK");
+        assert_eq!(queue.submitted_count(), 1);
+        assert_eq!(memory_queue.submitted_count(), 1);
 
         let _ = fs::remove_file(&path);
+    }
+
+    #[test]
+    fn factory_clears_output_even_when_interface_id_is_null() {
+        let mut out = std::ptr::dangling_mut::<std::ffi::c_void>();
+        assert_eq!(unsafe { abi::dstorage_get_factory(std::ptr::null(), &mut out) } as u32, 0x8007_0057);
+        assert!(out.is_null());
     }
 
     #[test]

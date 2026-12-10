@@ -9,6 +9,7 @@ import struct
 from pathlib import Path
 
 from inspect_pe import inspect
+from verify_package import dependency_names, is_previous_port
 
 
 # Candidate desktop APIs are investigation leads, not ABI replacements.
@@ -31,7 +32,7 @@ CANDIDATES = {
 def probe_system_imports(imports):
     if os.name != "nt":
         raise RuntimeError("System probe requires Windows")
-    k = ctypes.WinDLL("kernel32.dll", winmode=0x800)
+    k = ctypes.WinDLL("kernel32.dll", winmode=0x800, use_last_error=True)
     load = k.LoadLibraryExW
     load.argtypes = [ctypes.c_wchar_p, ctypes.c_void_p, ctypes.c_uint32]
     load.restype = ctypes.c_void_p
@@ -44,8 +45,12 @@ def probe_system_imports(imports):
     rows = []
     for m in imports:
         name = m["dll"]
+        if not name or any(char in name for char in "/\\:"):
+            raise ValueError(f"Import DLL is not a module basename: {name}")
         # Never resolve from the game directory or from the current directory.
+        ctypes.set_last_error(0)
         h = load(name, None, 0x800)
+        load_error = ctypes.get_last_error() if not h else 0
         missing = []
         if h:
             try:
@@ -64,6 +69,7 @@ def probe_system_imports(imports):
             "dll": name,
             "required_symbols": len(m["symbols"]),
             "system_load": bool(h),
+            "system_load_win32_error": load_error,
             "resolved_symbols": len(m["symbols"]) - len(missing) if h else 0,
             "unresolved_symbols_if_loaded": missing,
             "desktop_api_candidates": CANDIDATES.get(name.lower(), []),
@@ -75,7 +81,9 @@ def probe_system_imports(imports):
 def probe_local_candidates(imports, root):
     """Compare static named exports and flag previous-port dependencies. Never execute an installed game DLL."""
     candidates = {}
-    for p in root.rglob("*.dll"):
+    for p in root.rglob("*"):
+        if p.is_symlink() or not p.is_file() or p.suffix.lower() != ".dll":
+            continue
         rel = p.relative_to(root)
         if ".git" not in rel.parts and p.name.lower() != "gta6_runtime.dll":
             candidates.setdefault(p.name.lower(), []).append(p)
@@ -86,25 +94,22 @@ def probe_local_candidates(imports, root):
             for p in candidates.get(name.lower(), []):
                 try:
                     m = inspect(p)
+                    dependencies = dependency_names(m)
                 except (OSError, ValueError, struct.error) as error:
                     rows.append({"imported_dll": module["dll"],
                                  "candidate": p.relative_to(root).as_posix(),
                                  "error": str(error), "abi_verified": False})
                     continue
                 exported = {s["name"] for s in m["named_exports"]}
-                legacy_dependencies = [
-                    {"dll": dep["dll"], "imported_symbols": len(dep["symbols"])}
-                    for dep in m["imports"]
-                    if dep["dll"].lower() in ("gta6_runtime.dll", "larp.dll")
-                    or dep["dll"].lower().startswith("larp_")
-                ]
+                legacy_dependencies = [{"dll": name} for name in sorted(dependencies)
+                                       if is_previous_port(name)]
                 rows.append({
                     "imported_dll": module["dll"],
                     "candidate": p.relative_to(root).as_posix(),
                     "candidate_sha256": m["sha256"],
                     "candidate_machine": m["machine"],
                     "previous_port_dependencies": legacy_dependencies,
-                    "excluded_from_independent_runtime": bool(legacy_dependencies),
+                    "excluded_from_independent_runtime": bool(legacy_dependencies) or m["machine"] != "0x8664",
                     "required_named_symbols": len(required),
                     "matched_named_symbols": sorted(required & exported),
                     "missing_named_symbols": sorted(required - exported),
@@ -119,13 +124,14 @@ def probe_local_candidates(imports, root):
 def inventory(root, excluded_candidates=()):
     rows = []
     for p in root.rglob("*"):
-        if not p.is_file() or ".git" in p.relative_to(root).parts:
+        if p.is_symlink() or not p.is_file() or ".git" in p.relative_to(root).parts:
             continue
         rel = p.relative_to(root)
         # No payloads. Do not import generated shaders or the old port.
         if p.suffix.lower() in (".rpf", ".ttpf"):
             kind = "local-game-data"
-        elif p.name.lower() in ("gta6_native.exe", "gta6_runtime.dll") or rel.parts[0] == "shader-replace":
+        elif (is_previous_port(p.name) or rel.parts[0].lower() == "shader-replace"
+              or p.suffix.lower() in (".views", ".interface")):
             kind = "previous-port-excluded"
         elif p.name.lower() in ("controls.ini", "options.ini"):
             kind = "previous-port-config-review"
@@ -134,7 +140,7 @@ def inventory(root, excluded_candidates=()):
                     else "local-library-candidate")
         elif p.name.lower() == "game_scarlett_master.exe":
             kind = "local-original-reference"
-        elif p.name.lower() in ("hivor.exe", "gta-vi-native.exe"):
+        elif p.name.lower() == "gta-vi-native.exe":
             kind = "local-project-build"
         else:
             continue
@@ -158,10 +164,10 @@ def inventory_binaries(root, rows):
             continue
         try:
             meta = inspect(p)
+            imports = sorted(dependency_names(meta))
         except (OSError, ValueError, struct.error) as error:
             result.append({"path": row["path"], "kind": row["kind"], "error": str(error)})
             continue
-        imports = sorted({module["dll"] for module in meta["imports"]}, key=str.lower)
         result.append({
             "path": row["path"],
             "kind": row["kind"],
@@ -171,8 +177,7 @@ def inventory_binaries(root, rows):
             "named_export_count": len(meta["named_exports"]),
             "direct_previous_port_imports": [
                 name for name in imports
-                if name.lower() in ("gta6_runtime.dll", "gta6_native.exe", "larp.dll")
-                or name.lower().startswith("larp_")
+                if is_previous_port(name)
             ],
             "abi_verified": False,
             "provenance_verified": False,
@@ -184,7 +189,8 @@ def run(exe, game):
     m = inspect(exe)
     if m["machine"] != "0x8664":
         raise ValueError("Expected x64 PE")
-    local_candidates = probe_local_candidates(m["imports"], game)
+    imports = m["imports"] + m.get("delay_imports", [])
+    local_candidates = probe_local_candidates(imports, game)
     excluded_candidates = {
         row["candidate"] for row in local_candidates
         if row.get("excluded_from_independent_runtime")
@@ -192,10 +198,10 @@ def run(exe, game):
     installation = inventory(game, excluded_candidates)
     binaries = inventory_binaries(game, installation)
     return {
-        "schema": 1,
+        "schema": 2,
         "original_sha256": m["sha256"],
         "original_file_bytes": m["file_bytes"],
-        "system": probe_system_imports(m["imports"]),
+        "system": probe_system_imports(imports),
         "local_candidate_exports": local_candidates,
         "local_installation": installation,
         "local_binary_inventory": binaries,

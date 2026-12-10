@@ -44,9 +44,10 @@ fn run() -> (Result<(), String>, bool) {
                 if !pe.matches_original_scarlett_hash() {
                     return Err(format!("Original engine SHA-256 mismatch: {}", exe.display()));
                 }
-                println!("Original engine validated: {}", exe.display());
-                println!("Native runtime: Windows x64 / DirectX 12");
-                println!("Launch not attempted.");
+                println!("Original executable SHA-256 matched: {}", exe.display());
+                let audit = platform::loader::plan_image_load(&pe).map_err(|e| e.to_string())?;
+                platform::contracts::validate_execution_contracts(&audit)?;
+                println!("Static import contract check completed. Engine execution was not attempted.");
                 Ok(())
             });
         return (result, false);

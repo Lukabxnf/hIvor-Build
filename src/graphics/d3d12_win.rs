@@ -15,10 +15,14 @@ use super::{
     DescriptorAllocator, ExtendedD3D12Caps, FRAME_BUFFER_COUNT, FrameSyncRing, GpuCapabilities,
     OffscreenSelfTestReport,
 };
+#[cfg(has_native_sdk_bridge)]
+use super::{DeferredReleaseQueue, native_sdk::{DesktopTexture, GpuResource, NativeGpuAllocator, GpuBudget}};
+#[cfg(has_native_sdk_bridge)]
+use std::rc::Rc;
 use std::ffi::{CString, c_void};
 use std::mem::ManuallyDrop;
 use std::path::Path;
-use windows::Win32::Foundation::{CloseHandle, FreeLibrary, HANDLE, HWND};
+use windows::Win32::Foundation::{CloseHandle, HANDLE, HWND, WAIT_FAILED};
 use windows::Win32::Graphics::Direct3D::{
     D3D_FEATURE_LEVEL, D3D_FEATURE_LEVEL_12_0, D3D_FEATURE_LEVEL_12_1, D3D_FEATURE_LEVEL_12_2,
     ID3DBlob,
@@ -31,7 +35,7 @@ use windows::Win32::Graphics::Direct3D12::{
     D3D12_BUILD_RAYTRACING_ACCELERATION_STRUCTURE_INPUTS, D3D12_CLEAR_VALUE,
     D3D12_COMMAND_LIST_TYPE_COMPUTE, D3D12_COMMAND_LIST_TYPE_COPY, D3D12_COMMAND_LIST_TYPE_DIRECT,
     D3D12_COMMAND_QUEUE_DESC, D3D12_COMMAND_QUEUE_FLAG_NONE, D3D12_CPU_DESCRIPTOR_HANDLE,
-    D3D12_CPU_PAGE_PROPERTY_UNKNOWN, D3D12_DESCRIPTOR_HEAP_DESC,
+    D3D12_DESCRIPTOR_HEAP_DESC,
     D3D12_DESCRIPTOR_HEAP_FLAG_NONE, D3D12_DESCRIPTOR_HEAP_FLAG_SHADER_VISIBLE,
     D3D12_DESCRIPTOR_HEAP_TYPE_CBV_SRV_UAV, D3D12_DESCRIPTOR_HEAP_TYPE_DSV,
     D3D12_DESCRIPTOR_HEAP_TYPE_RTV, D3D12_ELEMENTS_LAYOUT_ARRAY, D3D12_FEATURE_ARCHITECTURE1,
@@ -40,14 +44,16 @@ use windows::Win32::Graphics::Direct3D12::{
     D3D12_FEATURE_DATA_D3D12_OPTIONS, D3D12_FEATURE_DATA_D3D12_OPTIONS5,
     D3D12_FEATURE_DATA_D3D12_OPTIONS7, D3D12_FEATURE_DATA_D3D12_OPTIONS12,
     D3D12_FEATURE_DATA_SHADER_MODEL, D3D12_FEATURE_SHADER_MODEL, D3D12_FENCE_FLAG_NONE,
-    D3D12_HEAP_FLAG_NONE, D3D12_HEAP_PROPERTIES, D3D12_HEAP_TYPE_DEFAULT,
-    D3D12_MEMORY_POOL_UNKNOWN, D3D12_RAYTRACING_ACCELERATION_STRUCTURE_BUILD_FLAG_PREFER_FAST_TRACE,
+    D3D12_HEAP_TYPE_DEFAULT,
+    D3D12_RAYTRACING_ACCELERATION_STRUCTURE_BUILD_FLAG_PREFER_FAST_TRACE,
     D3D12_RAYTRACING_ACCELERATION_STRUCTURE_PREBUILD_INFO,
     D3D12_RAYTRACING_ACCELERATION_STRUCTURE_TYPE_TOP_LEVEL, D3D12_RESOURCE_BARRIER,
     D3D12_RESOURCE_BARRIER_0, D3D12_RESOURCE_BARRIER_ALL_SUBRESOURCES,
     D3D12_RESOURCE_BARRIER_FLAG_NONE, D3D12_RESOURCE_BARRIER_TYPE_TRANSITION,
     D3D12_RESOURCE_DESC, D3D12_RESOURCE_DIMENSION_TEXTURE2D, D3D12_RESOURCE_FLAG_ALLOW_RENDER_TARGET,
     D3D12_RESOURCE_STATE_COMMON, D3D12_RESOURCE_STATE_PRESENT,
+    D3D12_RESOURCE_STATE_COPY_DEST, D3D12_RESOURCE_STATE_PIXEL_SHADER_RESOURCE,
+    D3D12_RESOURCE_STATE_NON_PIXEL_SHADER_RESOURCE,
     D3D12_RESOURCE_STATE_RENDER_TARGET, D3D12_RESOURCE_STATES,
     D3D12_RESOURCE_TRANSITION_BARRIER, D3D12_ROOT_SIGNATURE_DESC1,
     D3D12_ROOT_SIGNATURE_FLAG_ALLOW_INPUT_ASSEMBLER_INPUT_LAYOUT,
@@ -58,6 +64,9 @@ use windows::Win32::Graphics::Direct3D12::{
     ID3D12Device5, ID3D12DeviceFactory, ID3D12Fence, ID3D12GraphicsCommandList, ID3D12Resource,
     ID3D12SDKConfiguration1,
 };
+#[cfg(not(has_native_sdk_bridge))]
+use windows::Win32::Graphics::Direct3D12::{D3D12_CPU_PAGE_PROPERTY_UNKNOWN,
+    D3D12_HEAP_FLAG_NONE, D3D12_HEAP_PROPERTIES, D3D12_MEMORY_POOL_UNKNOWN};
 use windows::Win32::Graphics::Dxgi::Common::{DXGI_FORMAT_R8G8B8A8_UNORM, DXGI_SAMPLE_DESC};
 use windows::Win32::Graphics::Dxgi::{
     CreateDXGIFactory2, DXGI_CREATE_FACTORY_DEBUG, DXGI_CREATE_FACTORY_FLAGS,
@@ -67,11 +76,8 @@ use windows::Win32::Graphics::Dxgi::{
     DXGI_SWAP_EFFECT_FLIP_DISCARD, DXGI_USAGE_RENDER_TARGET_OUTPUT, IDXGIAdapter1, IDXGIAdapter3,
     IDXGIFactory4, IDXGIFactory5, IDXGIFactory6, IDXGISwapChain3,
 };
-use windows::Win32::System::LibraryLoader::{
-    DONT_RESOLVE_DLL_REFERENCES, GetProcAddress, LoadLibraryExW,
-};
-use windows::Win32::System::Threading::{CreateEventW, INFINITE, WaitForSingleObject};
-use windows::core::{Interface, PCSTR, PCWSTR};
+use windows::Win32::System::Threading::{CreateEventW, WaitForSingleObject};
+use windows::core::{Interface, PCSTR};
 
 #[cfg(has_native_sdk_bridge)]
 #[repr(C)]
@@ -153,6 +159,10 @@ pub struct D3D12Renderer {
     fence: ID3D12Fence,
     fence_event: HANDLE,
     sync_ring: FrameSyncRing,
+    #[cfg(has_native_sdk_bridge)]
+    gpu_allocator: NativeGpuAllocator,
+    #[cfg(has_native_sdk_bridge)]
+    retired_resources: DeferredReleaseQueue<Rc<GpuResource>>,
     swap_chain: Option<SwapChainState>,
     pub capabilities: GpuCapabilities,
 }
@@ -262,9 +272,6 @@ impl D3D12Renderer {
 
         let fence: ID3D12Fence = unsafe { device.CreateFence(0, D3D12_FENCE_FLAG_NONE) }
             .map_err(|e| format!("CreateFence failed: {e}"))?;
-        let fence_event = unsafe { CreateEventW(None, false, false, None) }
-            .map_err(|e| format!("CreateEventW failed: {e}"))?;
-
         let swap_chain = if let Some(win_hwnd) = hwnd {
             let sc = create_swap_chain(
                 &factory,
@@ -298,6 +305,12 @@ impl D3D12Renderer {
             None
         };
 
+        #[cfg(has_native_sdk_bridge)]
+        let gpu_allocator = NativeGpuAllocator::new(&device, &adapter)?;
+        // Create the raw HANDLE only after other fallible initialization, so
+        // failure during swap-chain/allocator setup cannot leak it.
+        let fence_event = unsafe { CreateEventW(None, false, false, None) }
+            .map_err(|e| format!("CreateEventW failed: {e}"))?;
         Ok(Self {
             _factory: factory,
             _agility_factory: agility_factory,
@@ -317,6 +330,10 @@ impl D3D12Renderer {
             fence,
             fence_event,
             sync_ring: FrameSyncRing::new(),
+            #[cfg(has_native_sdk_bridge)]
+            gpu_allocator,
+            #[cfg(has_native_sdk_bridge)]
+            retired_resources: DeferredReleaseQueue::default(),
             swap_chain,
             capabilities,
         })
@@ -379,7 +396,6 @@ impl D3D12Renderer {
         Ok(())
     }
 
-    /// Apply VSync to the currently owned desktop swap chain.
     pub fn set_vsync(&mut self, enabled: bool) {
         if let Some(swap) = self.swap_chain.as_mut() { swap.vsync = enabled; }
     }
@@ -395,7 +411,7 @@ impl D3D12Renderer {
 
         let required = self.sync_ring.required_fence_for_slot(frame_idx);
         self.wait_for_fence_value(required)?;
-        self.rtv_alloc.collect_completed(unsafe { self.fence.GetCompletedValue() });
+        self.collect_completed_resources()?;
 
         let allocator = &self.command_allocators[frame_idx];
         unsafe { allocator.Reset() }.map_err(|e| format!("CommandAllocator::Reset failed: {e}"))?;
@@ -431,6 +447,9 @@ impl D3D12Renderer {
         let lists: [Option<ID3D12CommandList>; 1] = [Some(self.command_list.cast().unwrap())];
         unsafe { self.direct_queue.ExecuteCommandLists(&lists) };
 
+        let signaled = self.sync_ring.mark_slot_submitted(frame_idx);
+        unsafe { self.direct_queue.Signal(&self.fence, signaled) }
+            .map_err(|e| format!("CommandQueue::Signal failed: {e}"))?;
         let sc = &self.swap_chain.as_ref().unwrap().swap_chain;
         let (sync_interval, present_flags) = if vsync {
             (1u32, DXGI_PRESENT(0))
@@ -443,14 +462,12 @@ impl D3D12Renderer {
             .ok()
             .map_err(|e| format!("IDXGISwapChain::Present failed: {e}"))?;
 
-        let signaled = self.sync_ring.mark_slot_submitted(frame_idx);
-        unsafe { self.direct_queue.Signal(&self.fence, signaled) }
-            .map_err(|e| format!("CommandQueue::Signal failed: {e}"))?;
         Ok(())
     }
 
     /// Execute a real headless GPU command round-trip, root signature serialization, and DXR prebuild query.
     pub fn run_offscreen_self_test(&mut self) -> Result<OffscreenSelfTestReport, String> {
+        self.wait_for_fence_value(self.sync_ring.required_fence_for_slot(0))?;
         let root_desc = D3D12_VERSIONED_ROOT_SIGNATURE_DESC {
             Version: D3D_ROOT_SIGNATURE_VERSION_1_1,
             Anonymous: D3D12_VERSIONED_ROOT_SIGNATURE_DESC_0 {
@@ -474,6 +491,7 @@ impl D3D12Renderer {
             .map(|b| unsafe { b.GetBufferSize() })
             .unwrap_or(0);
 
+        #[cfg(not(has_native_sdk_bridge))]
         let heap_props = D3D12_HEAP_PROPERTIES {
             Type: D3D12_HEAP_TYPE_DEFAULT,
             CPUPageProperty: D3D12_CPU_PAGE_PROPERTY_UNKNOWN,
@@ -502,19 +520,19 @@ impl D3D12Renderer {
         };
         clear_val.Anonymous.Color = [0.05, 0.1, 0.2, 1.0];
 
-        let mut rt_opt: Option<ID3D12Resource> = None;
-        unsafe {
-            self.device.CreateCommittedResource(
-                &heap_props,
-                D3D12_HEAP_FLAG_NONE,
-                &tex_desc,
-                D3D12_RESOURCE_STATE_COMMON,
-                Some(&clear_val),
-                &mut rt_opt,
-            )
-        }
-        .map_err(|e| format!("CreateCommittedResource(offscreen RT) failed: {e}"))?;
-        let rt = rt_opt.ok_or("CreateCommittedResource returned null resource")?;
+        #[cfg(has_native_sdk_bridge)]
+        let rt_owner = Rc::new(self.gpu_allocator.create_resource(&tex_desc,
+            D3D12_HEAP_TYPE_DEFAULT, D3D12_RESOURCE_STATE_COMMON, Some(&clear_val))?);
+        #[cfg(has_native_sdk_bridge)]
+        let rt = rt_owner.resource().clone();
+        #[cfg(not(has_native_sdk_bridge))]
+        let rt = {
+            let mut resource: Option<ID3D12Resource> = None;
+            unsafe { self.device.CreateCommittedResource(&heap_props, D3D12_HEAP_FLAG_NONE,
+                &tex_desc, D3D12_RESOURCE_STATE_COMMON, Some(&clear_val), &mut resource) }
+                .map_err(|e| format!("CreateCommittedResource failed: {e}"))?;
+            resource.ok_or("CreateCommittedResource returned null resource")?
+        };
 
         let rtv_slot = self.rtv_alloc.allocate().ok_or("RTV heap exhausted")?;
         let rtv_handle = self.rtv_handle(rtv_slot);
@@ -523,7 +541,6 @@ impl D3D12Renderer {
                 .CreateRenderTargetView(&rt, None, rtv_handle);
         }
 
-        self.wait_for_fence_value(self.sync_ring.required_fence_for_slot(0))?;
         let alloc = &self.command_allocators[0];
         unsafe { alloc.Reset() }.map_err(|e| format!("CommandAllocator::Reset failed: {e}"))?;
         unsafe { self.command_list.Reset(alloc, None) }
@@ -556,13 +573,14 @@ impl D3D12Renderer {
         unsafe { self.direct_queue.ExecuteCommandLists(&lists) };
 
         let signaled = self.sync_ring.mark_slot_submitted(0);
+        #[cfg(has_native_sdk_bridge)]
+        self.retired_resources.retire(signaled, rt_owner);
         unsafe { self.direct_queue.Signal(&self.fence, signaled) }
             .map_err(|e| format!("CommandQueue::Signal failed: {e}"))?;
-        if !self.rtv_alloc.retire_after(rtv_slot, signaled) {
-            return Err("RTV descriptor retirement failed".into());
-        }
         self.wait_for_fence_value(signaled)?;
-        self.rtv_alloc.collect_completed(unsafe { self.fence.GetCompletedValue() });
+        self.rtv_alloc.free(rtv_slot);
+        drop(rt); // Release the extra COM reference before its D3D12MA allocation.
+        self.collect_completed_resources()?;
 
         let dxr_prebuild_result_bytes = if self.capabilities.raytracing_tier >= 10 {
             self.device5.as_ref().map(|dev5| {
@@ -583,20 +601,108 @@ impl D3D12Renderer {
             None
         };
 
+        #[cfg(has_native_sdk_bridge)]
+        let texture_test = {
+            let report = self.gpu_allocator.texture_self_test(&self.device, &self.direct_queue)?;
+            // Exercise the reusable Rust upload/retirement path as well as the
+            // native byte-verified texture pipeline. Dropping the caller handle
+            // before completion must leave both allocations in the GPU queue.
+            let texture = DesktopTexture::from_rgba8(4, 4, 16, &[128; 64])?;
+            let (uploaded, ready) = self.upload_desktop_texture(&texture)?;
+            drop(uploaded);
+            if self.retired_resources.pending() != 2 {
+                return Err("Texture upload did not retain its GPU allocations".into());
+            }
+            self.wait_for_upload(ready)?;
+            if self.retired_resources.pending() != 0 {
+                return Err("Completed texture upload was not retired".into());
+            }
+            report
+        };
+        #[cfg(not(has_native_sdk_bridge))]
+        let (texture_mip_levels, texture_roundtrip_bytes, texture_bcn_verified, allocator_budget_bytes) = (0, 0, false, 0);
+        #[cfg(has_native_sdk_bridge)]
+        let (texture_mip_levels, texture_roundtrip_bytes, texture_bcn_verified, allocator_budget_bytes) = (
+            texture_test.mip_levels, texture_test.roundtrip_bytes, texture_test.bcn_verified != 0,
+            texture_test.allocator_budget_bytes);
         Ok(OffscreenSelfTestReport {
             root_signature_bytes,
             fence_completed_value: unsafe { self.fence.GetCompletedValue() },
             dxr_prebuild_result_bytes,
+            texture_mip_levels,
+            texture_roundtrip_bytes,
+            texture_bcn_verified,
+            allocator_budget_bytes,
         })
     }
 
+    #[cfg(has_native_sdk_bridge)]
+    pub fn memory_budget(&self) -> Result<GpuBudget, String> {
+        self.gpu_allocator.budget(self.sync_ring.highest_submitted() as u32)
+    }
+
+    /// Submit a desktop texture upload on this renderer's direct queue. The
+    /// returned resource is ready for later commands on the same queue; other
+    /// queues must wait on `ready_fence` using this renderer's fence. Both GPU
+    /// allocations remain retained until the copy completes, even if the caller
+    /// immediately drops the returned handle.
+    #[cfg(has_native_sdk_bridge)]
+    pub fn upload_desktop_texture(&mut self, texture: &DesktopTexture)
+        -> Result<(Rc<GpuResource>, u64), String> {
+        self.wait_for_fence_value(self.sync_ring.required_fence_for_slot(0))?;
+        self.collect_completed_resources()?;
+        unsafe { self.command_allocators[0].Reset() }
+            .map_err(|e| format!("Upload allocator Reset failed: {e}"))?;
+        unsafe { self.command_list.Reset(&self.command_allocators[0], None) }
+            .map_err(|e| format!("Upload command list Reset failed: {e}"))?;
+        let (gpu, upload) = match texture.record_upload(&self.device, &self.gpu_allocator, &self.command_list) {
+            Ok(resources) => resources,
+            Err(error) => {
+                // Failed preparation has not reached ExecuteCommandLists. Close
+                // the recording so a later valid upload can reset and retry.
+                let _ = unsafe { self.command_list.Close() };
+                return Err(error);
+            }
+        };
+        emit_transition_barrier(&self.command_list, gpu.resource(), D3D12_RESOURCE_STATE_COPY_DEST,
+            D3D12_RESOURCE_STATE_PIXEL_SHADER_RESOURCE | D3D12_RESOURCE_STATE_NON_PIXEL_SHADER_RESOURCE);
+        unsafe { self.command_list.Close() }.map_err(|e| format!("Upload Close failed: {e}"))?;
+        let lists = [Some(self.command_list.cast::<ID3D12CommandList>()
+            .map_err(|e| format!("Upload command list cast failed: {e}"))?)];
+        let gpu = Rc::new(gpu);
+        let fence = self.sync_ring.mark_slot_submitted(0);
+        self.retired_resources.retire(fence, gpu.clone());
+        self.retired_resources.retire(fence, Rc::new(upload));
+        unsafe { self.direct_queue.ExecuteCommandLists(&lists) };
+        unsafe { self.direct_queue.Signal(&self.fence, fence) }
+            .map_err(|e| format!("Upload Signal failed: {e}"))?;
+        Ok((gpu, fence))
+    }
+
+    pub fn wait_for_upload(&mut self, value: u64) -> Result<(), String> {
+        if value > self.sync_ring.highest_submitted() {
+            return Err("Cannot wait for a fence not submitted by this renderer".into());
+        }
+        self.wait_for_fence_value(value)?;
+        self.collect_completed_resources()
+    }
+
+    fn collect_completed_resources(&mut self) -> Result<(), String> {
+        let completed = unsafe { self.fence.GetCompletedValue() };
+        if completed == u64::MAX {
+            return Err("D3D12 device removed while collecting GPU resources".into());
+        }
+        #[cfg(has_native_sdk_bridge)]
+        self.retired_resources.collect(completed);
+        Ok(())
+    }
+
     pub fn wait_for_gpu(&mut self) -> Result<(), String> {
-        let target = self.sync_ring.reserve_signal();
+        let target = self.sync_ring.mark_queue_submitted();
         unsafe { self.direct_queue.Signal(&self.fence, target) }
             .map_err(|e| format!("wait_for_gpu Signal failed: {e}"))?;
         self.wait_for_fence_value(target)?;
-        self.rtv_alloc.collect_completed(unsafe { self.fence.GetCompletedValue() });
-        Ok(())
+        self.collect_completed_resources()
     }
 
     fn wait_for_fence_value(&self, value: u64) -> Result<(), String> {
@@ -605,21 +711,29 @@ impl D3D12Renderer {
         }
         let completed = unsafe { self.fence.GetCompletedValue() };
         if completed == u64::MAX {
-            return Err("D3D12 fence reports device removal".into());
+            return Err("D3D12 device removed while waiting for fence".into());
         }
-        if completed < value {
-            unsafe { self.fence.SetEventOnCompletion(value, self.fence_event) }
-                .map_err(|e| format!("ID3D12Fence::SetEventOnCompletion failed: {e}"))?;
-            let wait = unsafe { WaitForSingleObject(self.fence_event, INFINITE) };
-            if wait.0 != 0 {
-                return Err(format!("GPU fence wait failed: {}", wait.0));
+        if completed >= value { return Ok(()); }
+        // Event registration may fail with E_OUTOFMEMORY while valid GPU work
+        // is still running. Poll the fence in that case; a wait API failure is
+        // not authorization to reset an allocator or release its resources.
+        let mut event_registered = unsafe { self.fence.SetEventOnCompletion(value, self.fence_event) }.is_ok();
+        loop {
+            let completed = unsafe { self.fence.GetCompletedValue() };
+            if completed == u64::MAX {
+                return Err("D3D12 device removed while waiting for fence".into());
+            }
+            if completed >= value { return Ok(()); }
+            unsafe { self.device.GetDeviceRemovedReason() }
+                .map_err(|e| format!("D3D12 device removed: {e}"))?;
+            if event_registered {
+                if unsafe { WaitForSingleObject(self.fence_event, 1000) } == WAIT_FAILED {
+                    event_registered = false;
+                }
+            } else {
+                std::thread::sleep(std::time::Duration::from_millis(1));
             }
         }
-        let completed = unsafe { self.fence.GetCompletedValue() };
-        if completed == u64::MAX || completed < value {
-            return Err("GPU fence did not complete successfully".into());
-        }
-        Ok(())
     }
 
     fn rtv_handle(&self, slot: u32) -> D3D12_CPU_DESCRIPTOR_HANDLE {
@@ -632,7 +746,31 @@ impl D3D12Renderer {
 
 impl Drop for D3D12Renderer {
     fn drop(&mut self) {
-        let _ = self.wait_for_gpu();
+        if let Err(error) = self.wait_for_gpu() {
+            if unsafe { self.device.GetDeviceRemovedReason() }.is_ok() {
+                // A queue Signal error on a live device leaves completion
+                // unknown. Retain GPU owners until process exit rather than
+                // releasing/reusing memory still referenced by submitted work.
+                // This path is only for an unrecoverable shutdown error.
+                eprintln!("D3D12 shutdown could not establish GPU completion: {error}; retaining in-flight resources");
+                #[cfg(has_native_sdk_bridge)]
+                std::mem::forget(std::mem::take(&mut self.retired_resources));
+                std::mem::forget(self.swap_chain.take());
+                std::mem::forget(self.command_allocators.clone());
+                std::mem::forget(self.command_list.clone());
+                std::mem::forget(self.rtv_heap.clone());
+                std::mem::forget(self._dsv_heap.clone());
+                std::mem::forget(self._srv_heap.clone());
+                std::mem::forget(self.direct_queue.clone());
+                std::mem::forget(self.fence.clone());
+                std::mem::forget(self.device.clone());
+                std::mem::forget(self._agility_factory.clone());
+                // Keep the event alive as well: a previous completion request
+                // may still hold it. The OS reclaims it when the process exits.
+                self.fence_event = HANDLE::default();
+                return;
+            }
+        }
         if !self.fence_event.0.is_null() {
             unsafe {
                 let _ = CloseHandle(self.fence_event);
@@ -647,9 +785,6 @@ pub fn try_create_agility_device_factory(
     search_dir: Option<&Path>,
 ) -> (Option<ID3D12DeviceFactory>, Option<u32>) {
     let mut candidate_dirs = Vec::new();
-    if let Some(dir) = search_dir {
-        candidate_dirs.push(dir.join("D3D12"));
-    }
     if let Ok(exe) = std::env::current_exe() {
         if let Some(parent) = exe.parent() {
             let p = parent.join("D3D12");
@@ -659,7 +794,12 @@ pub fn try_create_agility_device_factory(
         }
     }
 
-    for d3d12_dir in candidate_dirs {
+    if let Some(dir) = search_dir {
+        let path = dir.join("D3D12");
+        if !candidate_dirs.contains(&path) { candidate_dirs.push(path); }
+    }
+    for directory in candidate_dirs {
+        let Ok(d3d12_dir) = directory.canonicalize() else { continue; };
         let core_dll = d3d12_dir.join("D3D12Core.dll");
         if !core_dll.is_file() {
             continue;
@@ -693,24 +833,18 @@ pub fn try_create_agility_device_factory(
     (None, None)
 }
 
-/// Read the exported `UINT D3D12SDKVersion` symbol from a `D3D12Core.dll` without executing DllMain.
+/// Read the documented exported integer directly from the PE file. Only the
+/// pinned official Agility redistributable is accepted; discovering a version is
+/// never a reason to map an unverified DLL into this process.
 fn read_d3d12_core_sdk_version(core_dll: &Path) -> Option<u32> {
-    let wide: Vec<u16> = core_dll
-        .as_os_str()
-        .to_string_lossy()
-        .encode_utf16()
-        .chain(std::iter::once(0))
-        .collect();
-    let hmod =
-        unsafe { LoadLibraryExW(PCWSTR(wide.as_ptr()), None, DONT_RESOLVE_DLL_REFERENCES) }.ok()?;
-    let ver = unsafe {
-        GetProcAddress(hmod, PCSTR(c"D3D12SDKVersion".as_ptr().cast::<u8>()))
-            .map(|p| *(p as *const u32))
-    };
-    unsafe {
-        let _ = FreeLibrary(hmod);
-    }
-    ver.filter(|&v| v > 0 && v < 10_000)
+    let (pe, bytes) = crate::platform::pe::PeImage::from_file(core_dll).ok()?;
+    const OFFICIAL_CORE_SHA256: &str =
+        "70a6d47d335b4a15180544c01a35b84474522a369dc582d85fe057313a3aeaa0";
+    if !pe.sha256.eq_ignore_ascii_case(OFFICIAL_CORE_SHA256) { return None; }
+    let export = pe.exports.iter().find(|e| e.name == "D3D12SDKVersion" && e.forwarder.is_none())?;
+    let offset = pe.rva_to_file_offset(export.rva, 4).ok()?;
+    let version = u32::from_le_bytes(bytes.get(offset..offset + 4)?.try_into().ok()?);
+    (version == 620).then_some(version)
 }
 
 /// Create a high-performance desktop D3D12 device (shared with `xbox::d3d12_xs`).

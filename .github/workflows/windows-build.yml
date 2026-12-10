@@ -1,36 +1,54 @@
-name: hIvor Windows x64 build
+name: hIvor Windows x64 build and release
+
 on:
   push:
+    branches: [main, 'codex/**']
+  pull_request:
     branches: [main]
   workflow_dispatch:
+
 permissions:
   contents: read
+
 concurrency:
-  group: hivor-windows-build
+  group: windows-build-${{ github.ref }}
   cancel-in-progress: true
+
 jobs:
   build:
+    # The branch push already checks same-repository codex PRs at the exact SHA.
+    if: github.event_name != 'pull_request' || github.event.pull_request.head.repo.full_name != github.repository || !startsWith(github.head_ref, 'codex/')
     runs-on: windows-2022
-    timeout-minutes: 45
+    timeout-minutes: 40
     steps:
-      - name: Full checkout including LFS dependencies
+      - name: Checkout complete source tree and SDKs
         uses: actions/checkout@v6
         with:
-          lfs: true
           persist-credentials: false
-      - name: Prepare Python
+          # LFS materializes the verified public Rust vendor archive only.
+          lfs: true
+
+      - name: Prepare x64 Python for PE and integration tests
         uses: actions/setup-python@v6
         with:
-          python-version: '3.12'
-      - name: Install pinned Rust toolchain
+          python-version: '3.13'
+          architecture: x64
+
+      - name: Inspect Windows RNG dependencies
+        shell: pwsh
+        run: python tools/run_windows_self_test.py --probe-rng
+
+      - name: Prepare Rust for Windows x64
         shell: pwsh
         run: |
           rustup toolchain install 1.98.1 --profile minimal --target x86_64-pc-windows-msvc
           if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
-      - name: Build and verify public sources and SDKs
+
+      - name: Resolve verified SDKs, build Release, test and package
         shell: pwsh
-        run: ./build-windows.ps1
-      - name: Upload verified build artifact
+        run: ./build-windows.ps1 -RunSelfTest -Warp
+
+      - name: Store validated development package
         uses: actions/upload-artifact@v6
         with:
           name: hivor-windows-x64
@@ -39,3 +57,45 @@ jobs:
             dist/SHA256SUMS.txt
           if-no-files-found: error
           retention-days: 7
+
+  publish:
+    if: github.event_name != 'pull_request' && (github.ref == 'refs/heads/main' || startsWith(github.ref, 'refs/heads/codex/'))
+    needs: build
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    permissions:
+      contents: write
+    steps:
+      - name: Retrieve validated package
+        uses: actions/download-artifact@v7
+        with:
+          name: hivor-windows-x64
+          path: dist
+
+      - name: Verify archive and publish development prerelease
+        shell: bash
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          set -euo pipefail
+          cd dist
+          sha256sum --check SHA256SUMS.txt
+          cd ..
+          tag="dev-${GITHUB_SHA:0:12}"
+          if gh release view "$tag" --repo "$GITHUB_REPOSITORY" >/dev/null 2>&1; then
+            echo "Immutable development release already exists for $GITHUB_SHA"
+            exit 0
+          fi
+          cat > "$RUNNER_TEMP/release-notes.md" <<EOF
+          hIvor Windows x64 development build of commit $GITHUB_SHA.
+
+          This package contains the project executable, official libHttpClient built from pinned sources with WinHTTP/XAsync/WebSockets/gzip, verified DirectStorage 1.4.0 DLLs, Agility SDK 1.620.2 D3D12Core, the pinned official AMD FidelityFX desktop loader/upscaler, required release CRT DLLs, license texts and file checksums.
+
+          Release unit tests, PE/dependency checks, an HTTP/XAsync/gzip loopback test and the headless WARP desktop component self-test passed. WARP does not validate physical GPU performance, audio hardware, console ABI compatibility, original resource decoding, engine initialization or gameplay. See README.md for the remaining integration requirements. No original game executable, resources or replacement shaders are included.
+          EOF
+          gh release create "$tag" dist/Windows-x64.zip dist/SHA256SUMS.txt \
+            --repo "$GITHUB_REPOSITORY" \
+            --target "$GITHUB_SHA" \
+            --title "Windows x64 development - ${GITHUB_SHA:0:12}" \
+            --prerelease --latest=false \
+            --notes-file "$RUNNER_TEMP/release-notes.md"

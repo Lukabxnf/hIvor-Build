@@ -1,5 +1,6 @@
 """Restore locked public Rust sources and verified official desktop SDKs."""
 from pathlib import Path, PurePosixPath
+import argparse
 import hashlib
 import io
 import json
@@ -107,6 +108,11 @@ def prepare_sdks():
 
 
 if __name__ == "__main__":
+    parser = argparse.ArgumentParser(description=__doc__)
+    parser.add_argument("--vendor-only", action="store_true",
+                        help="Restore locked Rust sources; build-windows.ps1 resolves its linked SDKs separately")
+    args = parser.parse_args()
     TARGET.mkdir(exist_ok=True)
     restore_vendor()
-    prepare_sdks()
+    if not args.vendor_only:
+        prepare_sdks()

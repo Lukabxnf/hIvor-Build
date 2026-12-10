@@ -1,4 +1,8 @@
-"""Read-only PE32+ dependency inventory. Requires Python 3; no extra packages."""
+"""Read-only PE32+ dependency inventory, including delay imports and forwarders.
+
+Format: https://learn.microsoft.com/windows/win32/debug/pe-format
+No image is loaded or executed. Requires Python 3; no extra packages.
+"""
 import argparse
 import hashlib
 import json
@@ -7,7 +11,13 @@ from pathlib import Path
 
 
 def inspect(path):
-    data = Path(path).read_bytes()
+    return inspect_bytes(Path(path).read_bytes(), Path(path).name)
+
+
+def inspect_bytes(data, filename="memory.exe"):
+    """Parse only bounded, file-backed tables; reject incomplete inventories."""
+    if data.startswith(b"version https://git-lfs.github.com/spec/v1"):
+        raise ValueError("Git LFS pointer, not the original PE binary")
 
     def unpack(fmt, off):
         size = struct.calcsize("<" + fmt)
@@ -18,85 +28,150 @@ def inspect(path):
     if data[:2] != b"MZ":
         raise ValueError("Missing DOS signature")
     pe, = unpack("I", 0x3c)
-    if data[pe:pe+4] != b"PE\0\0":
+    if pe < 64 or data[pe:pe + 4] != b"PE\0\0":
         raise ValueError("Missing PE signature")
-    machine, count, stamp, _, _, opt_size, flags = unpack("HHIIIHH", pe+4)
+    machine, count, stamp, _, _, opt_size, flags = unpack("HHIIIHH", pe + 4)
     opt = pe + 24
     if unpack("H", opt)[0] != 0x20b or opt_size < 112:
         raise ValueError("Expected PE32+")
-    entry, = unpack("I", opt+16)
-    base, = unpack("Q", opt+24)
-    align, file_align = unpack("II", opt+32)
-    image_size, header_size = unpack("II", opt+56)
-    subsystem, dll_flags = unpack("HH", opt+68)
-    directory_count, = unpack("I", opt+108)
-    directory_count = min(directory_count, (opt_size-112)//8, 16)
-    dirs = [unpack("II", opt+112+i*8) for i in range(directory_count)]
+    if opt + opt_size + count * 40 > len(data):
+        raise ValueError("Truncated PE section table")
+    entry, = unpack("I", opt + 16)
+    base, = unpack("Q", opt + 24)
+    align, file_align = unpack("II", opt + 32)
+    image_size, header_size = unpack("II", opt + 56)
+    subsystem, dll_flags = unpack("HH", opt + 68)
+    if header_size < opt + opt_size + count * 40 or header_size > len(data):
+        raise ValueError("Invalid SizeOfHeaders")
+    if not image_size or header_size > image_size or entry >= image_size:
+        raise ValueError("Invalid image size or entry RVA")
+    directory_count, = unpack("I", opt + 108)
+    if directory_count > (opt_size - 112) // 8:
+        raise ValueError("Data directories exceed optional header")
+    dirs = [unpack("II", opt + 112 + i * 8) for i in range(directory_count)]
     sections = []
     for i in range(count):
-        off = opt + opt_size + i*40
+        off = opt + opt_size + i * 40
         name, vs, va, rs, ro, _, _, _, _, ch = unpack("8sIIIIIIHHI", off)
-        if rs and ro + rs > len(data):
-            raise ValueError("Section outside file")
+        if rs and (ro < header_size or ro + rs > len(data)):
+            raise ValueError("Section outside file or overlaps headers")
+        if va + max(vs, rs) > image_size:
+            raise ValueError("Section outside image")
         sections.append(dict(name=name.split(b"\0")[0].decode("ascii", "replace"),
                              virtual_size=vs, rva=va, raw_size=rs, raw_offset=ro,
                              characteristics=ch))
 
-    def rva_offset(rva, size=1):
-        if 0 <= rva < header_size and rva+size <= min(header_size, len(data)):
-            return rva
-        for s in sections:
-            rel = rva - s["rva"]
-            if 0 <= rel and rel+size <= s["raw_size"]:
-                return s["raw_offset"]+rel
+    def rva_span(rva):
+        if 0 <= rva < header_size:
+            return rva, header_size - rva
+        for section in sections:
+            rel = rva - section["rva"]
+            if 0 <= rel < section["raw_size"]:
+                return section["raw_offset"] + rel, section["raw_size"] - rel
         raise ValueError(f"RVA 0x{rva:x} has no file bytes")
 
+    def rva_offset(rva, size=1):
+        off, remaining = rva_span(rva)
+        if size < 0 or size > remaining:
+            raise ValueError(f"Table at RVA 0x{rva:x} exceeds its mapped file bytes")
+        return off
+
     def at_rva(fmt, rva):
-        return unpack(fmt, rva_offset(rva, struct.calcsize("<"+fmt)))
+        return unpack(fmt, rva_offset(rva, struct.calcsize("<" + fmt)))
 
-    def name_at(rva):
-        off = rva_offset(rva)
-        end = data.find(b"\0", off, min(off+8192, len(data)))
+    def name_at(rva, limit=None):
+        off, remaining = rva_span(rva)
+        if limit is not None:
+            remaining = min(remaining, limit)
+        end = data.find(b"\0", off, off + remaining)
         if end < 0:
-            raise ValueError("Unterminated PE name")
-        return data[off:end].decode("ascii", "replace")
+            raise ValueError("Unterminated PE name in its mapped section")
+        try:
+            value = data[off:end].decode("ascii")
+        except UnicodeDecodeError as error:
+            raise ValueError("Non-ASCII PE symbol name") from error
+        if not value:
+            raise ValueError("Empty PE symbol name")
+        return value
 
-    imports = []
-    if len(dirs) > 1 and dirs[1][0]:
-        imp_rva, imp_size = dirs[1]
-        terminated = False
-        for i in range(imp_size//20):
-            oft, ts, fw, nrva, ft = at_rva("IIIII", imp_rva+i*20)
-            if not any((oft, ts, fw, nrva, ft)):
-                terminated = True
-                break
-            dll = name_at(nrva)
-            symbols = []
-            for j in range(65536):
-                thunk, = at_rva("Q", (oft or ft)+8*j)
-                if not thunk:
-                    break
-                if thunk & (1<<63):
-                    symbols.append({"ordinal": thunk & 0xffff})
-                else:
-                    symbols.append({"name": name_at(thunk+2)})
+    def thunks(table):
+        if not table:
+            raise ValueError("Missing import thunk table")
+        _, remaining = rva_span(table)
+        result = []
+        for index in range(remaining // 8):
+            thunk, = at_rva("Q", table + 8 * index)
+            if not thunk:
+                return result
+            if thunk & (1 << 63):
+                if thunk & 0x7fffffffffff0000:
+                    raise ValueError("Reserved bits set in ordinal import")
+                result.append({"ordinal": thunk & 0xffff})
             else:
-                raise ValueError("Unterminated thunk table")
-            imports.append({"dll": dll, "symbols": symbols})
-        if not terminated:
-            raise ValueError("Unterminated import directory")
+                if thunk > 0xffffffff:
+                    raise ValueError("Import name RVA exceeds 32 bits")
+                at_rva("H", thunk)
+                result.append({"name": name_at(thunk + 2)})
+        raise ValueError("Unterminated thunk table")
+
+    def imports_at(directory, delayed=False):
+        if len(dirs) <= directory or not dirs[directory][0]:
+            return []
+        table, size = dirs[directory]
+        stride = 32 if delayed else 20
+        if size < stride or size > len(data):
+            raise ValueError("Invalid import directory size")
+        result = []
+        for index in range(size // stride):
+            fields = at_rva("I" * (stride // 4), table + index * stride)
+            if not any(fields):
+                return result
+            if delayed:
+                attrs, name, _, iat, lookup, _, _, _ = fields
+                if attrs & ~1:
+                    raise ValueError("Unsupported delay-import attributes")
+                if not attrs & 1:
+                    if any(address < base for address in (name, iat, lookup)):
+                        raise ValueError("Invalid VA-based delay-import descriptor")
+                    name, iat, lookup = name - base, iat - base, lookup - base
+            else:
+                lookup, _, _, name, iat = fields
+            result.append({"dll": name_at(name), "symbols": thunks(lookup or iat)})
+        raise ValueError("Unterminated delay import directory" if delayed
+                         else "Unterminated import directory")
+
+    imports = imports_at(1)
+    delay_imports = imports_at(13, delayed=True)
     exports = []
     if dirs and dirs[0][0]:
-        fields = at_rva("IIHHIIIIIII", dirs[0][0])
-        _, _, _, _, _, ordinal_base, _, n_names, _, names, ordinals = fields
-        for i in range(n_names):
-            nrva, = at_rva("I", names+i*4)
-            ordinal, = at_rva("H", ordinals+i*2)
-            exports.append({"name": name_at(nrva), "ordinal": ordinal_base+ordinal})
+        export_rva, export_size = dirs[0]
+        if export_size < 40 or export_size > len(data):
+            raise ValueError("Invalid export directory size")
+        fields = at_rva("IIHHIIIIIII", export_rva)
+        _, _, _, _, _, ordinal_base, n_functions, n_names, functions, names, ordinals = fields
+        if n_names > len(data) // 4 or n_functions > len(data) // 4:
+            raise ValueError("Invalid export table count")
+        if n_functions:
+            rva_offset(functions, 4 * n_functions)
+        if n_names:
+            rva_offset(names, 4 * n_names)
+            rva_offset(ordinals, 2 * n_names)
+        for index in range(n_names):
+            nrva, = at_rva("I", names + index * 4)
+            ordinal, = at_rva("H", ordinals + index * 2)
+            if ordinal >= n_functions:
+                raise ValueError("Export ordinal outside address table")
+            target, = at_rva("I", functions + ordinal * 4)
+            if target >= image_size:
+                raise ValueError("Export target outside image")
+            row = {"name": name_at(nrva), "ordinal": ordinal_base + ordinal, "rva": target}
+            if export_rva <= target < export_rva + export_size:
+                row["forwarder"] = name_at(target, export_rva + export_size - target)
+            exports.append(row)
     return {
-        "schema": 1,
+        "schema": 2,
         "provenance": "Static PE headers and symbol tables only; no implementation or ABI inferred.",
-        "source_filename": Path(path).name,
+        "source_filename": filename,
         "sha256": hashlib.sha256(data).hexdigest(),
         "file_bytes": len(data),
         "machine": f"0x{machine:04x}",
@@ -113,11 +188,12 @@ def inspect(path):
         "dll_characteristics": dll_flags,
         "sections": sections,
         "import_module_count": len(imports),
-        "import_symbol_count": sum(len(m["symbols"]) for m in imports),
+        "import_symbol_count": sum(len(module["symbols"]) for module in imports),
         "imports": imports,
+        "delay_imports": delay_imports,
         "named_exports": exports,
         "limitations": [
-            "Static imports are not a complete runtime dependency inventory.",
+            "Static and delay imports are not a complete runtime dependency inventory.",
             "Symbol names do not establish signatures, calling conventions, layouts, or behavior.",
             "No instruction bytes, resources, game assets, or proprietary implementation are included."
         ]
@@ -125,11 +201,14 @@ def inspect(path):
 
 
 if __name__ == "__main__":
-    p = argparse.ArgumentParser(description=__doc__)
-    p.add_argument("exe", type=Path)
-    p.add_argument("--compact", action="store_true")
-    args = p.parse_args()
-    result = inspect(args.exe)
+    parser = argparse.ArgumentParser(description=__doc__)
+    parser.add_argument("exe", type=Path)
+    parser.add_argument("--compact", action="store_true")
+    args = parser.parse_args()
+    try:
+        result = inspect(args.exe)
+    except (OSError, ValueError) as error:
+        parser.exit(1, f"PE inspection failed: {error}\n")
     print(json.dumps(result, ensure_ascii=True,
                      indent=None if args.compact else 2,
                      separators=(",", ":") if args.compact else None))

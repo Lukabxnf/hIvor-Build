@@ -1,4 +1,4 @@
-//! Unified memory subsystem for Windows x64:
+//! Desktop host-memory subsystem for Windows x64 (RAM; not unified CPU/GPU memory):
 //! - Aligned virtual & heap pools honoring explicit zero-initialization and page granularity.
 //! - True shared-memory physical page pools (Windows x64 `CreateFileMappingW` + `VirtualAlloc2`
 //!   placeholder splitting + `MapViewOfFile3` scatter-gather aliasing with zero data copies).
@@ -46,6 +46,7 @@ impl Default for AllocMetadata {
 pub enum MemoryError {
     ZeroSize,
     InvalidAlignment(usize),
+    SizeOverflow,
     OutOfMemory { requested: usize },
     InvalidPointer,
     InvalidPhysicalPage(u64),
@@ -60,6 +61,7 @@ impl fmt::Display for MemoryError {
         match self {
             Self::ZeroSize => write!(f, "allocation size must be non-zero"),
             Self::InvalidAlignment(a) => write!(f, "invalid alignment {a} (must be power of two)"),
+            Self::SizeOverflow => write!(f, "allocation size, page range, or address overflow"),
             Self::OutOfMemory { requested } => {
                 write!(f, "out of memory requesting {requested} bytes")
             }
@@ -136,6 +138,9 @@ struct PhysicalPageBacking {
     /// Heap-allocated 64 KiB page whose address stays stable while stored in the map.
     data: Box<[u8; PAGE_SIZE_64K]>,
     map_refcount: usize,
+    // While staged, the contiguous mapping owns the current bytes. Direct
+    // backing access would read stale data or lose writes during copy-back.
+    staged: bool,
 }
 
 struct PhysicalMappingRecord {
@@ -206,17 +211,22 @@ impl MemoryManager {
         };
         let eff_align = align.max(min_align);
         let eff_size = if meta.large_page_granularity {
-            align_up(size, PAGE_SIZE_64K)
+            checked_align_up(size, PAGE_SIZE_64K)?
         } else {
             size
         };
 
-        let (ptr, via_virtual_alloc) = if eff_align >= PAGE_SIZE_4K || eff_size >= 256 * 1024 {
+        // Validate the whole Rust allocation layout before any OS call or arithmetic.
+        let layout = Layout::from_size_align(eff_size, eff_align)
+            .map_err(|_| MemoryError::SizeOverflow)?;
+        // VirtualAlloc guarantees allocation-granularity alignment only. Larger
+        // alignments use the aligned allocator, whose matching Layout is retained.
+        let (ptr, via_virtual_alloc) = if eff_align <= PAGE_SIZE_64K
+            && (eff_align >= PAGE_SIZE_4K || eff_size >= 256 * 1024)
+        {
             // Win32 VirtualAlloc always returns 64 KiB aligned, zero-initialized pages.
             (os_virtual_alloc(eff_size, eff_align, meta.zero_initialize)?, true)
         } else {
-            let layout = Layout::from_size_align(eff_size, eff_align)
-                .map_err(|_| MemoryError::InvalidAlignment(eff_align))?;
             let raw = unsafe {
                 if meta.zero_initialize {
                     alloc_zeroed(layout)
@@ -292,9 +302,31 @@ impl MemoryManager {
         if page_count == 0 {
             return Err(MemoryError::ZeroSize);
         }
-        let mut ids = Vec::with_capacity(page_count);
+        let requested = page_count.checked_mul(PAGE_SIZE_64K)
+            .filter(|&bytes| bytes <= isize::MAX as usize)
+            .ok_or(MemoryError::SizeOverflow)?;
+        self.next_page_id.checked_add(page_count as u64)
+            .ok_or(MemoryError::SizeOverflow)?;
+        let mut ids = Vec::new();
+        ids.try_reserve_exact(page_count).map_err(|_| MemoryError::OutOfMemory { requested })?;
+        self.physical_pages.try_reserve(page_count)
+            .map_err(|_| MemoryError::OutOfMemory { requested })?;
+        let initial_id = self.next_page_id;
         for _ in 0..page_count {
-            let backing = allocate_physical_page_backing()?;
+            let backing = match allocate_physical_page_backing() {
+                Ok(backing) => backing,
+                Err(error) => {
+                    // A batch is atomic: callers must never lose unreachable pages
+                    // when the OS refuses one of the later sections.
+                    for id in &ids {
+                        if let Some(page) = self.physical_pages.remove(id) {
+                            release_physical_page_backing(page);
+                        }
+                    }
+                    self.next_page_id = initial_id;
+                    return Err(error);
+                }
+            };
             let id = self.next_page_id;
             self.next_page_id += 1;
             self.physical_pages.insert(id, backing);
@@ -339,6 +371,14 @@ impl MemoryManager {
         if page_ids.is_empty() {
             return Err(MemoryError::ZeroSize);
         }
+        let byte_len = page_ids.len().checked_mul(PAGE_SIZE_64K)
+            .filter(|&bytes| bytes <= isize::MAX as usize)
+            .ok_or(MemoryError::SizeOverflow)?;
+        if let Some(base) = preferred_base {
+            if base == 0 || base % PAGE_SIZE_64K != 0 || base.checked_add(byte_len).is_none() {
+                return Err(MemoryError::InvalidMappingAddress);
+            }
+        }
         for &id in page_ids {
             if !self.physical_pages.contains_key(&id) {
                 return Err(MemoryError::InvalidPhysicalPage(id));
@@ -357,7 +397,6 @@ impl MemoryManager {
                     p.map_refcount += 1;
                 }
             }
-            let byte_len = page_ids.len() * PAGE_SIZE_64K;
             self.physical_mappings.insert(
                 base.as_ptr() as usize,
                 PhysicalMappingRecord {
@@ -379,8 +418,25 @@ impl MemoryManager {
 
         #[cfg(not(all(windows, target_arch = "x86_64")))]
         {
-            let _ = preferred_base;
-            let byte_len = page_ids.len() * PAGE_SIZE_64K;
+            if preferred_base.is_some() {
+                return Err(MemoryError::OsMappingFailed(
+                    "fixed-address aliasing requires the Windows placeholder backend".into(),
+                ));
+            }
+            // The host staging implementation cannot create distinct simultaneous
+            // aliases. Reject this instead of overwriting a mapping record or
+            // later copying a stale snapshot over live backing pages.
+            let mut unique = std::collections::HashSet::new();
+            for &id in page_ids {
+                if self.physical_pages[&id].map_refcount != 0 {
+                    return Err(MemoryError::PhysicalPageStillMapped(id));
+                }
+                if !unique.insert(id) {
+                    return Err(MemoryError::OsMappingFailed(format!(
+                        "host staging cannot alias physical page {id} twice in one mapping"
+                    )));
+                }
+            }
             if page_ids.len() == 1 {
                 let page = self
                     .physical_pages
@@ -399,6 +455,7 @@ impl MemoryManager {
                     },
                 );
                 self.stats.active_physical_mappings = self.physical_mappings.len();
+                *self.pool_counter_mut(pool) = self.pool_counter_mut(pool).saturating_add(byte_len as u64);
                 return Ok(PhysicalMappingInfo {
                     base,
                     page_count: 1,
@@ -419,6 +476,7 @@ impl MemoryManager {
                     .get_mut(&id)
                     .ok_or(MemoryError::InvalidPhysicalPage(id))?;
                 page.map_refcount += 1;
+                page.staged = true;
                 unsafe {
                     std::ptr::copy_nonoverlapping(
                         page.data.as_ptr(),
@@ -437,6 +495,7 @@ impl MemoryManager {
                 },
             );
             self.stats.active_physical_mappings = self.physical_mappings.len();
+            *self.pool_counter_mut(pool) = self.pool_counter_mut(pool).saturating_add(byte_len as u64);
             Ok(PhysicalMappingInfo {
                 base,
                 page_count: page_ids.len(),
@@ -458,9 +517,14 @@ impl MemoryManager {
         if page_count == 0 {
             return Err(MemoryError::ZeroSize);
         }
-        let ids: Vec<u64> = (0..page_count as u64)
-            .map(|offset| start_page_id.saturating_add(offset))
-            .collect();
+        page_count.checked_mul(PAGE_SIZE_64K)
+            .filter(|&bytes| bytes <= isize::MAX as usize)
+            .ok_or(MemoryError::SizeOverflow)?;
+        let end = start_page_id.checked_add(page_count as u64).ok_or(MemoryError::SizeOverflow)?;
+        let mut ids = Vec::new();
+        ids.try_reserve_exact(page_count)
+            .map_err(|_| MemoryError::OutOfMemory { requested: page_count * PAGE_SIZE_64K })?;
+        ids.extend(start_page_id..end);
         self.map_physical_pages_scatter(pool, &ids, preferred_base)
     }
 
@@ -506,6 +570,8 @@ impl MemoryManager {
         for id in rec.page_ids {
             if let Some(p) = self.physical_pages.get_mut(&id) {
                 p.map_refcount = p.map_refcount.saturating_sub(1);
+                #[cfg(not(all(windows, target_arch = "x86_64")))]
+                if p.map_refcount == 0 { p.staged = false; }
             }
         }
         self.stats.active_physical_mappings = self.physical_mappings.len();
@@ -538,6 +604,7 @@ impl MemoryManager {
         }
         #[cfg(not(all(windows, target_arch = "x86_64")))]
         {
+            if page.staged { return Err(MemoryError::PhysicalPageStillMapped(page_id)); }
             page.data[offset..offset + data.len()].copy_from_slice(data);
         }
         Ok(())
@@ -563,6 +630,7 @@ impl MemoryManager {
         }
         #[cfg(not(all(windows, target_arch = "x86_64")))]
         {
+            if page.staged { return Err(MemoryError::PhysicalPageStillMapped(page_id)); }
             out.copy_from_slice(&page.data[offset..offset + out.len()]);
         }
         Ok(())
@@ -632,9 +700,13 @@ impl Drop for MemoryManager {
     }
 }
 
-fn align_up(value: usize, align: usize) -> usize {
-    debug_assert!(align.is_power_of_two());
-    (value + align - 1) & !(align - 1)
+fn checked_align_up(value: usize, align: usize) -> Result<usize, MemoryError> {
+    if !align.is_power_of_two() {
+        return Err(MemoryError::InvalidAlignment(align));
+    }
+    value.checked_add(align - 1)
+        .map(|sum| sum & !(align - 1))
+        .ok_or(MemoryError::SizeOverflow)
 }
 
 fn allocate_physical_page_backing() -> Result<PhysicalPageBacking, MemoryError> {
@@ -677,7 +749,9 @@ fn allocate_physical_page_backing() -> Result<PhysicalPageBacking, MemoryError> 
 
     #[cfg(not(all(windows, target_arch = "x86_64")))]
     {
-        let v = vec![0u8; PAGE_SIZE_64K];
+        let mut v = Vec::new();
+        v.try_reserve_exact(PAGE_SIZE_64K).map_err(|_| MemoryError::OutOfMemory { requested: PAGE_SIZE_64K })?;
+        v.resize(PAGE_SIZE_64K, 0u8);
         let boxed: Box<[u8; PAGE_SIZE_64K]> = v
             .into_boxed_slice()
             .try_into()
@@ -687,6 +761,7 @@ fn allocate_physical_page_backing() -> Result<PhysicalPageBacking, MemoryError> 
         Ok(PhysicalPageBacking {
             data: boxed,
             map_refcount: 0,
+            staged: false,
         })
     }
 }
@@ -758,12 +833,13 @@ fn win64_map_sections_scatter(
     let virtual_alloc2: VirtualAlloc2Fn = unsafe { std::mem::transmute(p_va2) };
     let map_view_of_file3: MapViewOfFile3Fn = unsafe { std::mem::transmute(p_mv3) };
 
-    let total_bytes = section_handles.len() * PAGE_SIZE_64K;
+    let total_bytes = section_handles.len().checked_mul(PAGE_SIZE_64K)
+        .ok_or(MemoryError::SizeOverflow)?;
     let process = unsafe { GetCurrentProcess() };
     let alloc_flags = (MEM_RESERVE | MEM_RESERVE_PLACEHOLDER).0;
     let hint = preferred_base.map_or(std::ptr::null(), |a| a as *const c_void);
 
-    let mut base = unsafe {
+    let base = unsafe {
         virtual_alloc2(
             process,
             hint,
@@ -774,19 +850,6 @@ fn win64_map_sections_scatter(
             0,
         )
     };
-    if base.is_null() && !hint.is_null() {
-        base = unsafe {
-            virtual_alloc2(
-                process,
-                std::ptr::null(),
-                total_bytes,
-                alloc_flags,
-                PAGE_NOACCESS.0,
-                std::ptr::null_mut(),
-                0,
-            )
-        };
-    }
     if base.is_null() {
         return Err(MemoryError::OsMappingFailed(format!(
             "VirtualAlloc2(MEM_RESERVE_PLACEHOLDER) failed for {total_bytes} bytes"
@@ -885,24 +948,26 @@ fn win64_unmap_sections_scatter(base: *mut u8, page_count: usize) {
     }
 }
 
-/// Virtual-to-APU 32-bit address space mapper for aligned audio buffers (AcpHal/Apu model).
+/// CPU audio-buffer arena with project-owned 32-bit offsets. These offsets are
+/// not console APU physical addresses and are never exposed through AcpHal imports.
 pub struct ApuHeapMapper {
-    next_apu_addr: u32,
+    // Sorted by project-owned offset so released gaps can be reused while
+    // long-lived audio buffers remain active.
     regions: Vec<ApuRegion>,
+    backing: MemoryManager,
 }
 
 struct ApuRegion {
     apu_addr: u32,
     virt_addr: usize,
     size: usize,
-    _backing: Vec<u8>,
 }
 
 impl ApuHeapMapper {
     pub fn new() -> Self {
         Self {
-            next_apu_addr: 0x0010_0000,
             regions: Vec::new(),
+            backing: MemoryManager::new(),
         }
     }
 
@@ -910,31 +975,38 @@ impl ApuHeapMapper {
         if size == 0 {
             return Err(MemoryError::ZeroSize);
         }
-        let eff_align = align.max(64);
-        if !eff_align.is_power_of_two() {
-            return Err(MemoryError::InvalidAlignment(eff_align));
+        if !align.is_power_of_two() {
+            return Err(MemoryError::InvalidAlignment(align));
         }
-        let mask = (eff_align as u32).saturating_sub(1);
-        let apu_addr = (self.next_apu_addr.saturating_add(mask)) & !mask;
-        let next = apu_addr
-            .checked_add(size as u32)
-            .ok_or(MemoryError::OutOfMemory { requested: size })?;
-
-        let backing = vec![0u8; size];
-        let virt_addr = backing.as_ptr() as usize;
-        self.next_apu_addr = next;
-        self.regions.push(ApuRegion {
-            apu_addr,
-            virt_addr,
-            size,
-            _backing: backing,
-        });
+        let eff_align = align.max(64);
+        let size32 = u32::try_from(size).map_err(|_| MemoryError::SizeOverflow)?;
+        let align32 = u32::try_from(eff_align).map_err(|_| MemoryError::SizeOverflow)?;
+        let mask = align32 - 1;
+        let aligned = |address: u32| address.checked_add(mask)
+            .map(|value| value & !mask).ok_or(MemoryError::SizeOverflow);
+        let mut apu_addr = aligned(0x0010_0000)?;
+        let mut position = 0;
+        for region in &self.regions {
+            let end = apu_addr.checked_add(size32).ok_or(MemoryError::SizeOverflow)?;
+            if end <= region.apu_addr { break; }
+            apu_addr = aligned(region.apu_addr.checked_add(region.size as u32)
+                .ok_or(MemoryError::SizeOverflow)?)?;
+            position += 1;
+        }
+        apu_addr.checked_add(size32).ok_or(MemoryError::SizeOverflow)?;
+        self.regions.try_reserve(1).map_err(|_| MemoryError::OutOfMemory { requested: size })?;
+        let ptr = self.backing.alloc_aligned(MemoryPool::Audio, size, eff_align)?;
+        let virt_addr = ptr.as_ptr() as usize;
+        self.regions.insert(position, ApuRegion { apu_addr, virt_addr, size });
         Ok((virt_addr, apu_addr))
     }
 
     pub fn free(&mut self, virt_addr: usize) -> bool {
         if let Some(pos) = self.regions.iter().position(|r| r.virt_addr == virt_addr) {
-            self.regions.swap_remove(pos);
+            let region = self.regions.remove(pos);
+            if let Some(ptr) = NonNull::new(region.virt_addr as *mut u8) {
+                let _ = self.backing.free(ptr);
+            }
             true
         } else {
             false
@@ -987,9 +1059,8 @@ fn os_virtual_alloc(size: usize, align: usize, zero_init: bool) -> Result<NonNul
     #[cfg(not(all(windows, target_arch = "x86_64")))]
     {
         let eff_align = align.max(PAGE_SIZE_4K);
-        let aligned_size = align_up(size, eff_align);
-        let layout = Layout::from_size_align(aligned_size, eff_align)
-            .map_err(|_| MemoryError::InvalidAlignment(eff_align))?;
+        let layout = Layout::from_size_align(size, eff_align)
+            .map_err(|_| MemoryError::SizeOverflow)?;
         let raw = unsafe {
             if zero_init {
                 alloc_zeroed(layout)
@@ -1014,8 +1085,7 @@ fn os_virtual_free(ptr: NonNull<u8>, size: usize, align: usize) {
     #[cfg(not(all(windows, target_arch = "x86_64")))]
     {
         let eff_align = align.max(PAGE_SIZE_4K);
-        let aligned_size = align_up(size, eff_align);
-        if let Ok(layout) = Layout::from_size_align(aligned_size, eff_align) {
+        if let Ok(layout) = Layout::from_size_align(size, eff_align) {
             unsafe { dealloc(ptr.as_ptr(), layout) };
         }
     }
@@ -1030,6 +1100,104 @@ pub fn global_memory() -> &'static Mutex<MemoryManager> {
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[test]
+    fn large_alignment_and_size_overflow_are_checked_before_allocation() {
+        let mut memory = MemoryManager::new();
+        let allocation = memory.alloc_aligned(MemoryPool::Graphics, 127, 1024 * 1024).unwrap();
+        assert_eq!(allocation.as_ptr() as usize % (1024 * 1024), 0);
+        memory.free(allocation).unwrap();
+        let meta = AllocMetadata { large_page_granularity: true, ..Default::default() };
+        assert_eq!(memory.alloc_with_metadata(MemoryPool::Title, usize::MAX, 64, meta), Err(MemoryError::SizeOverflow));
+        assert_eq!(memory.allocate_physical_pages(usize::MAX), Err(MemoryError::SizeOverflow));
+        assert!(matches!(memory.map_physical_pages_contiguous(MemoryPool::Graphics, u64::MAX, 2, None), Err(MemoryError::SizeOverflow)));
+        assert_eq!(memory.stats().live_bytes, 0);
+        assert_eq!(memory.stats().physical_pages_allocated, 0);
+    }
+
+    #[test]
+    fn audio_heap_reuses_freed_offsets_with_persistent_buffers() {
+        let mut heap = ApuHeapMapper::new();
+        let (persistent, persistent_offset) = heap.alloc(64, 64).unwrap();
+        let (middle, reusable_offset) = heap.alloc(4096, 4096).unwrap();
+        let (last, last_offset) = heap.alloc(64, 64).unwrap();
+        assert!(heap.free(middle));
+        for _ in 0..128 {
+            let (address, offset) = heap.alloc(4096, 4096).unwrap();
+            assert_eq!(offset, reusable_offset);
+            assert_eq!(heap.map_apu_to_virtual(offset + 4095), Some(address + 4095));
+            assert_eq!(heap.map_apu_to_virtual(persistent_offset), Some(persistent));
+            assert_eq!(heap.map_apu_to_virtual(last_offset), Some(last));
+            assert!(heap.free(address));
+        }
+        assert!(heap.free(persistent));
+        assert!(heap.free(last));
+        assert_eq!(heap.backing.stats().audio_bytes, 0);
+    }
+
+    #[cfg(not(all(windows, target_arch = "x86_64")))]
+    #[test]
+    fn host_staging_rejects_duplicate_aliases_and_stale_backing_access() {
+        let mut memory = MemoryManager::new();
+        let pages = memory.allocate_physical_pages(2).unwrap();
+        assert!(memory.map_physical_pages_scatter(
+            MemoryPool::Streaming, &[pages[0], pages[0]], None).is_err());
+        assert_eq!(memory.stats().active_physical_mappings, 0);
+        let mapping = memory.map_physical_pages_scatter(MemoryPool::Streaming, &pages, None).unwrap();
+        assert_eq!(mapping.mode, PhysicalMappingMode::HostStagedFallback);
+        unsafe { *mapping.base.as_ptr() = 197; }
+        let mut output = [0];
+        assert_eq!(memory.read_physical_page(pages[0], 0, &mut output),
+            Err(MemoryError::PhysicalPageStillMapped(pages[0])));
+        assert_eq!(memory.write_physical_page(pages[0], 0, &[33]),
+            Err(MemoryError::PhysicalPageStillMapped(pages[0])));
+        memory.unmap_physical_mapping(mapping.base).unwrap();
+        memory.read_physical_page(pages[0], 0, &mut output).unwrap();
+        assert_eq!(output, [197]);
+        memory.free_physical_pages(&pages).unwrap();
+        assert_eq!(memory.stats().streaming_bytes, 0);
+    }
+
+    #[test]
+    fn audio_heap_alignment_and_32_bit_capacity_are_real() {
+        let mut heap = ApuHeapMapper::new();
+        let (address, apu) = heap.alloc(2048, 4096).unwrap();
+        assert_eq!(address % 4096, 0);
+        assert_eq!(apu % 4096, 0);
+        assert_eq!(heap.alloc(u32::MAX as usize, 64), Err(MemoryError::SizeOverflow));
+        assert_eq!(heap.alloc(100, 3), Err(MemoryError::InvalidAlignment(3)));
+        assert!(heap.free(address));
+    }
+
+    #[cfg(all(windows, target_arch = "x86_64"))]
+    #[test]
+    fn windows_aliases_share_writes_and_fixed_address_never_relocates() {
+        let mut memory = MemoryManager::new();
+        let pages = memory.allocate_physical_pages(2).unwrap();
+        let first = memory.map_physical_pages_scatter(MemoryPool::Graphics, &pages, None).unwrap();
+        let second = memory.map_physical_pages_scatter(MemoryPool::Graphics, &pages, None).unwrap();
+        assert_ne!(first.base, second.base);
+        unsafe { *first.base.as_ptr().add(PAGE_SIZE_64K + 19) = 197; }
+        assert_eq!(unsafe { *second.base.as_ptr().add(PAGE_SIZE_64K + 19) }, 197);
+        assert!(memory.map_physical_pages_scatter(MemoryPool::Graphics, &pages, Some(first.base.as_ptr() as usize)).is_err());
+        memory.unmap_physical_mapping(first.base).unwrap();
+        memory.unmap_physical_mapping(second.base).unwrap();
+        memory.free_physical_pages(&pages).unwrap();
+        assert_eq!(memory.stats().graphics_bytes, 0);
+    }
+
+    #[cfg(not(all(windows, target_arch = "x86_64")))]
+    #[test]
+    fn host_alias_cannot_overwrite_an_existing_mapping_record() {
+        let mut memory = MemoryManager::new();
+        let pages = memory.allocate_physical_pages(1).unwrap();
+        let first = memory.map_physical_pages_scatter(MemoryPool::Streaming, &pages, None).unwrap();
+        assert!(memory.map_physical_pages_scatter(MemoryPool::Streaming, &pages, None).is_err());
+        assert_eq!(memory.stats().streaming_bytes, PAGE_SIZE_64K as u64);
+        memory.unmap_physical_mapping(first.base).unwrap();
+        memory.free_physical_pages(&pages).unwrap();
+        assert_eq!(memory.stats().streaming_bytes, 0);
+    }
 
     #[test]
     fn aligned_pool_allocations_and_metadata_are_exact() {
