@@ -1,0 +1,84 @@
+{
+  "source_snapshot": "e4424e2b1aee24ca8b6c7a115a2d4bcd71978695 plus local changes",
+  "rust_toolchain": "1.98.1",
+  "target": "x86_64-pc-windows-msvc",
+  "minixs_source": "429399a417afa48695d3f4d3e610ad3c75b7c94a",
+  "vendor": {
+    "file": "rust-vendor.zip",
+    "sha256": "742f6567a53be46b3b08d116869d591aef25b72c164a7756abc6549ea09dbbf0",
+    "bytes": 25125574,
+    "packages": 75,
+    "entries": 4532,
+    "lock_sha256": "b5af96a31f62f881670b4879000df835692a91ee67f50acec8cd0a4be9d91960"
+  },
+  "sdk_packages": [
+    {
+      "id": "Microsoft.Direct3D.D3D12",
+      "version": "1.620.2",
+      "sha256": "70489669c2bbeaf318b62d72b0ac3e753d521387bfc848c9763791c4e920bfcc",
+      "files": [
+        [
+          "build/native/bin/x64/D3D12Core.dll",
+          "runtime/D3D12/D3D12Core.dll",
+          "70a6d47d335b4a15180544c01a35b84474522a369dc582d85fe057313a3aeaa0"
+        ],
+        [
+          "build/native/bin/x64/d3d12SDKLayers.dll",
+          "runtime/D3D12/d3d12SDKLayers.dll",
+          "3140822f550003d322b0a0681e0c40af7364c561296a1d7eeb96b3258c9cd32d"
+        ]
+      ],
+      "licenses": [
+        "LICENSE.txt",
+        "LICENSE-CODE.txt"
+      ]
+    },
+    {
+      "id": "Microsoft.Direct3D.DirectStorage",
+      "version": "1.4.0",
+      "sha256": "0838e7f71b14acfbd1ac7ecc5e943f6c95e4f4e679e8a67f8ff6e7c102414321",
+      "files": [
+        [
+          "native/bin/x64/dstorage.dll",
+          "runtime/dstorage.dll",
+          "7f8d110fff4aaba15ba50135daf0584faa098942dc24f5853abfc66bd617e19d"
+        ],
+        [
+          "native/bin/x64/dstoragecore.dll",
+          "runtime/dstoragecore.dll",
+          "7a5d3c9b5dee9ac9ac10af6761f5bb46b498f57c45b87bfa50aaf95210490cd8"
+        ]
+      ],
+      "licenses": [
+        "LICENSE.txt",
+        "LICENSE-CODE.txt"
+      ]
+    },
+    {
+      "id": "Microsoft.Direct3D.DXC",
+      "version": "1.10.2611.19",
+      "sha256": "df55c8830e00dbda9b43331bc9fded0c48f9429f5ca1a5349d8b5aac4bb22a9d",
+      "files": [
+        [
+          "build/native/bin/x64/dxc.exe",
+          "compiler/dxc.exe",
+          "b72f208e5df4d40c7eb52a241942f49f88dccc377af6701b4b575f80a8b1cc0c"
+        ],
+        [
+          "build/native/bin/x64/dxcompiler.dll",
+          "compiler/dxcompiler.dll",
+          "518cca724267f5d89e1ab5610b70cdcb29311ed65bb9f20ce956f451e7245238"
+        ],
+        [
+          "build/native/bin/x64/dxil.dll",
+          "compiler/dxil.dll",
+          "5f85c590a2580c261c8969d1667b8ffeb9bd4bb4e983e067ec880ae4e7039b85"
+        ]
+      ],
+      "licenses": [
+        "LICENSE-MS.txt",
+        "LICENSE-LLVM.txt"
+      ]
+    }
+  ]
+}

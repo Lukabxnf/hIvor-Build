@@ -1,0 +1,56 @@
+[package]
+name = "gta-vi-native"
+version = "0.2.0"
+edition = "2024"
+publish = false
+license = "GPL-3.0-or-later"
+description = "Independent Windows x64 native DirectX 12 runtime foundation in Rust."
+
+[lib]
+name = "gta_vi_native"
+path = "src/lib.rs"
+
+[[bin]]
+name = "hIvor"
+path = "src/main.rs"
+
+[dependencies]
+
+[target.'cfg(all(windows, target_arch = "x86_64"))'.dependencies.hivor-runtime]
+package = "larp"
+path = "reference/runtime/MiniXS/apps/larp"
+
+[target.'cfg(all(windows, target_arch = "x86_64"))'.dependencies]
+windows = { version = "0.62.2", features = [
+    "Win32_Foundation",
+    "Win32_Graphics_Direct3D",
+    "Win32_Graphics_Direct3D12",
+    "Win32_Graphics_Dxgi",
+    "Win32_Graphics_Dxgi_Common",
+    "Win32_Graphics_Gdi",
+    "Win32_Media_Audio",
+    "Win32_Media_Audio_XAudio2",
+    "Win32_Networking_WinHttp",
+    "Win32_Security",
+    "Win32_System_Com",
+    "Win32_System_Diagnostics_Debug",
+    "Win32_System_Kernel",
+    "Win32_System_LibraryLoader",
+    "Win32_System_Memory",
+    "Win32_System_Performance",
+    "Win32_System_SystemInformation",
+    "Win32_System_Threading",
+    "Win32_UI_Input_KeyboardAndMouse",
+    "Win32_UI_Input_XboxController",
+    "Win32_UI_WindowsAndMessaging",
+] }
+
+[target.'cfg(windows)'.build-dependencies]
+cc = "1.2"
+
+[profile.release]
+opt-level = 3
+lto = "thin"
+codegen-units = 1
+panic = "abort"
+strip = "symbols"

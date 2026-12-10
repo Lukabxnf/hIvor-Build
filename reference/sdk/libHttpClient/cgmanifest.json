@@ -1,0 +1,76 @@
+{
+  "$schema": "https://json.schemastore.org/component-detection-manifest.json",
+  "Registrations": [
+    {
+      "Component": {
+        "Type": "maven",
+        "maven": {
+          "GroupId": "com.squareup.okhttp3",
+          "ArtifactId": "okhttp",
+          "Version": "4.9.2"
+        }
+      },
+      "DevelopmentDependency": false
+    },
+    {
+      "Component": {
+        "Type": "git",
+        "git": {
+          "RepositoryUrl": "https://github.com/zaphoyd/websocketpp",
+          "CommitHash": "56123c87598f8b1dd471be83ca841ceae07f95ba"
+        }
+      },
+      "DevelopmentDependency": false
+    },
+    {
+      "Component": {
+        "Type": "git",
+        "git": {
+          "RepositoryUrl": "https://github.com/chriskohlhoff/asio",
+          "CommitHash": "03ae834edbace31a96157b89bf50e5ee464e5ef9"
+        }
+      },
+      "DevelopmentDependency": false
+    },
+    {
+      "Component": {
+        "Type": "git",
+        "git": {
+          "RepositoryUrl": "https://github.com/laudrup/boost-wintls",
+          "CommitHash": "5a16a857e03b8d75d0aed8a5ad918bca442dbe27"
+        }
+      },
+      "DevelopmentDependency": false
+    },
+    {
+      "Component": {
+        "Type": "git",
+        "git": {
+          "RepositoryUrl": "https://github.com/openssl/openssl",
+          "CommitHash": "8cf17aaeb4599f8af87fefd810b5b5fee90fe69e"
+        }
+      },
+      "DevelopmentDependency": false
+    },
+    {
+      "Component": {
+        "Type": "git",
+        "git": {
+          "RepositoryUrl": "https://github.com/curl/curl",
+          "CommitHash": "801bd5138ce31aa0d906fa4e2eabfc599d74e793"
+        }
+      },
+      "DevelopmentDependency": false
+    },
+    {
+      "Component": {
+        "Type": "git",
+        "git": {
+          "RepositoryUrl": "https://github.com/madler/zlib",
+          "CommitHash": "da607da739fa6047df13e66a2af6b8bec7c2a498"
+        }
+      },
+      "DevelopmentDependency": false
+    }
+  ]
+}

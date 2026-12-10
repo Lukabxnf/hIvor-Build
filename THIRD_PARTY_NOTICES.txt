@@ -1,0 +1,43 @@
+THIRD-PARTY SOFTWARE NOTICES AND INFORMATION
+==============================================
+
+This Windows x64 build incorporates headers and/or compiled components from the
+following open-source official SDKs under their respective licenses:
+
+1. Microsoft DirectX-Headers
+   Source: https://github.com/microsoft/DirectX-Headers
+   License: MIT License (see reference/sdk/DirectX-Headers/LICENSE)
+   Copyright (c) Microsoft Corporation.
+
+2. Microsoft DirectStorage SDK (Headers & Reference Samples)
+   Source: https://github.com/microsoft/DirectStorage
+   License: MIT License (see reference/sdk/DirectStorage/LICENSE-CODE.txt)
+   Copyright (c) Microsoft Corporation.
+
+3. Microsoft libHttpClient
+   Source: https://github.com/microsoft/libHttpClient
+   License: MIT License (see reference/sdk/libHttpClient/LICENSE)
+   Copyright (c) Microsoft Corporation.
+
+4. AMD FidelityFX SDK (API Headers)
+   Source: https://github.com/GPUOpen-LibrariesAndSDKs/FidelityFX-SDK
+   License: MIT License (see reference/sdk/FidelityFX/LICENSE.txt)
+   Copyright (c) Advanced Micro Devices, Inc.
+
+5. windows-rs (Microsoft official Rust bindings for Windows APIs)
+   Source: https://github.com/microsoft/windows-rs
+   License: MIT OR Apache-2.0
+   Copyright (c) Microsoft Corporation.
+
+All MIT-licensed components are provided "AS IS", without warranty of any kind,
+express or implied. Official Microsoft redistributable DLLs (such as
+dstorage.dll, dstoragecore.dll, D3D12Core.dll, and GameInput.dll) remain
+subject to their respective Microsoft redistribution terms and are NOT bundled
+inside this source repository.
+6. MiniXS source integration (GPL-3.0-or-later)
+   Source: https://github.com/Androtim/MiniXS/tree/429399a417afa48695d3f4d3e610ad3c75b7c94a
+   Original license and attribution: reference/runtime/MiniXS/LICENSE and NOTICE.
+   The combined executable is GPL-3.0-or-later; distribution must include
+   corresponding source and applicable notices. The BCPack table excluded
+   from upstream's GPL grant has not been copied. BCPack requires authorized data.
+   D3D12MA is compiled from the existing official AMD SDK sources (MIT).

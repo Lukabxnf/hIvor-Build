@@ -1,0 +1,41 @@
+name: hIvor Windows x64 build
+on:
+  push:
+    branches: [main]
+  workflow_dispatch:
+permissions:
+  contents: read
+concurrency:
+  group: hivor-windows-build
+  cancel-in-progress: true
+jobs:
+  build:
+    runs-on: windows-2022
+    timeout-minutes: 45
+    steps:
+      - name: Full checkout including LFS dependencies
+        uses: actions/checkout@v6
+        with:
+          lfs: true
+          persist-credentials: false
+      - name: Prepare Python
+        uses: actions/setup-python@v6
+        with:
+          python-version: '3.12'
+      - name: Install pinned Rust toolchain
+        shell: pwsh
+        run: |
+          rustup toolchain install 1.98.1 --profile minimal --target x86_64-pc-windows-msvc
+          if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
+      - name: Build and verify public sources and SDKs
+        shell: pwsh
+        run: ./build-windows.ps1
+      - name: Upload verified build artifact
+        uses: actions/upload-artifact@v6
+        with:
+          name: hivor-windows-x64
+          path: |
+            dist/Windows-x64.zip
+            dist/SHA256SUMS.txt
+          if-no-files-found: error
+          retention-days: 7

@@ -1,0 +1,840 @@
+MiniXS — Third-Party & Upstream Notices
+======================================
+
+MiniXS (formerly MiniVI) is distributed under the GNU General Public License, version 3 or later
+(GPL-3.0-or-later). See LICENSE for the full license text.
+
+Upstream Foundations & Attributions
+-----------------------------------
+
+1. gamingwithhomie/larp (commit f782a04; commits c048b3a, 7d96eac, eca5641,
+   4494143, d2a79dd, eb7ea1f, a3eef66, 7f6b7a3, 4fc21bd, d522834, 4a13f4b,
+   a4be7f8, 24699cf, 6d5fe54, c3f96fc, 95910ec, d46c566, 59bffbb, eaf0d1c;
+   PR #139, #140, #153, #240, #246, #247 / commit 12eddd4, #259, #263, #271, #274,
+   #275, #276, #277, #290, #301, #306, #309, #320, #335, #376, #432, #452, #515,
+   #518, #519, #525, #526, #531 [build.rs / subrender.rs], #590, #593, #594, #595,
+   #600, #608, #637, #638, #639, #641, #642, #654, #655, #708, #716, #719, #722,
+   #724, #727, #728, #741, #745, #746, #761, #774, #778, #795, #803, #804, #805,
+   #809, #811, #814, #820, #821, #2586, #3951)
+   - License: GPL-3.0-or-later
+   - Repository: https://github.com/gamingwithhomie/larp
+   - Contribution: Core v2 runtime workspace (`apps/larp`, `crates/larp-*`,
+     `shaders/`, `locales/`), UMA heap-feed / tiled-resource / pooled-texture /
+     disk-backed PSO release architecture, DXR hardware ray tracing translation,
+     DLSS / FSR / DittoSR / Streamline backends, F9/F10 overlay UI, HID input,
+     HLSL replacement shaders, PR #247 loop exit folding (`LARP_LOOP_EXIT`) and
+     empty edge elimination (`LARP_JOIN_EDGES`), PR #276 ("Account for
+     bounce and intermediate buffers in the storage staging gate"), PR #452
+     (ZerefDragnee1l: NVIDIA 616.x `191ecaed66eea3b1` OOM fallback,
+     `LARP_NVIDIA_SHADOW_REPLACE`), PR #518 (ZerefDragnee1l: guarded external
+     upscaler game-TAA auto-bypass, `LARP_KEEP_GAME_TAA`), PR #519
+     (ZerefDragnee1l: direct barrier layouts, copyback global sync, water/fog
+     shader guards, NIS luminance NaN clamp), PR #525 (surgical CPU preparing
+     and descriptor-slot optimizations: 64-bit dynamic descriptor slot bitset,
+     `KEPT_COUNT`, `slotfree` unstamped cursor, lazy `CardClock`,
+     high-performance DXGI adapter fallback, `draw.rs` scratch buffers /
+     `BYTES` flag / cached `Picks::spans`, `select_nth` overlay percentiles,
+     and `watch.rs` `trim_found`), PR #526 (ZerefDragnee1l: `xmem.rs`
+     `SEC_RESERVE` physical pages / slice recycling / non-blocking `PHYSICAL`
+     wait, `dstorage` HoL bypass and early staging release, shared `xasync`
+     timer, lock-free XMA state/IMDCT/overlap optimizations, `apu` converter
+     head cursor, and `dsp` split-ring convolution), PR #531 (ZerefDragnee1l:
+     bounded parallel DXC shader builds via `LARP_DXC_JOBS` and `subrender`
+     `dirty_words` bounds check), PR #590 (Streamline frame-generation
+     projection matrix and size-change history reset fix), PR #595 (Bruno
+     Magalhães / `brunofgmag`: D3D12MA empty texture heap retention preventing
+     late-read `0x887A0005` device removals, adapted with dynamic headroom
+     scaling, 256 MiB hysteresis, gradual eviction, and tight-budget spare
+     protection), and PR #600 (16-bit interpolation `omod`, `clamp`, and
+     `write_half` lowering fix), PR #139 (auto-matching `D3D12Core.dll` version,
+   `LARP_AGILITY=0`, `/DELAYLOAD:d3d12.dll`), PR #140 (`unwind_copy` crash-safe
+   thread stack copying, `LARP_STACKS_AT_KILL`, `LARP_TITLE_WATCHDOG=0`), PR #153
+   (1.5 s smart vehicle camera auto-center, `F8` cycle, Alt+mouse 360-degree
+   right-stick mode, 50 ms cached map/wheel hints), PR #246 (`F6` mouse capture
+   toggle, `F5` on-foot/driving toggle, Space handbrake, RMB wheel strobe fix),
+   commit `d2a79dd6` (`Mouse1`/`Mouse2` remapping & melee alias), PR #259
+   (32-bit `Wait32BitValueX` guest mask), PR #263 (CJK IME window detach via
+   `LARP_IME_DETACH`), PR #271 (`e4a9f58e3acfcf7b.compute.hlsl` decal quad lane
+   fix), PR #274 (app constrained suspend notification), PR #275 (atomic
+   recoverable save-slot validation), PR #277 (keeping rebound stride buffers
+   alive until command list completion), PR #290 (shared `Arc<Shader>` and
+   streaming `shader_index`), PR #301 (disjoint GPU write ranges & readback
+   live guard), PR #306 (sort-and-cluster `copy_runs` fast path, lock-free
+   `pieces::take`, `RwLock` watch journal & 64 KiB page dedup), PR #309
+   (`LARP_SKIP_INTRO` / `LARP_SKIP_BINK` Bink no-op wrapper), PR #335
+   (`BAKE_PIXEL_SHADERS` expansion & `Pending::dropped_once` retry), PR #593
+   (Jean-François Morin / `jfmmm`: native ultrawide output for any > 16:9
+   aspect ratio and ultrawide presets), PR #594 (Mike / `dot-mike`:
+   `victory_on_title_mapped` C ABI extension callback & `LARP_LOAD_DLLS`),
+   PR #637 (`ZerefDragnee1l`: cluster-light bitmask overflow and `light_one` NaN
+   guards, direct barrier layout helpers, write tracking, and copyback sync),
+   PR #638 (`ZerefDragnee1l`: tonemapper 3D LUT negative/NaN clamp, NIS HDR
+   `corr` clamp, HDR10 PQ adjustments, `ClearUAV` command-list slots, 3D
+   mip-tail layout, `TextureCubeArray` promotion for `dim = 3` images,
+   `tbuffer_load_format_d16_*` packing, and `v_cvt_{u16,i16}_f16` NaN
+   handling), PR #240 (`ambrosia-works`: `VIEW_INTEGER`/`VIEW_SIGNED` `d16`
+   bit preservation and nearest-float normalized buffer format lowering), PR
+   #320 (`erdtreefaithful`: cross-page global/scalar guest memory access
+   splitting, hardened with dword-aligned `within` masking), PR #432
+   (`brunofgmag`: exact 32-lane IR lowering and tiled shadow shader loop
+   unblocking), PR #761 (`Kal0s-design`: raw null unordered buffer views
+   matching raw/structured handles), PR #774 (`larp_core::switch` boolean
+   switch parsing for `LARP_D3D12_DEBUG`/`LARP_D3D12_GBV`), PR #778 (`Cow`
+   range borrowing in `host::release`), PR #795 (`normalize_placed_desc` with
+   `Texture1DArray` `ResourceMinLODClamp` preservation, `draw::State::persistent`
+   `FastMap` and `Built` recycling), PR #805 (`Memory::copy_numbers` `u16`
+   compaction), PR #809 (`draw::TableSlot` `u16` compaction), PR #811
+   (non-submit `fail()` DRED capture), PR #814 (`FlushInstructionCache` for
+   dynamically generated thunks in `larp-loader`), PR #820 (`shadow::window_reach`
+   error gating), PR #821 (checked pipeline stream subobject bounds), PR #639
+   (`ZerefDragnee1l`: HW RT scratch UAV barriers,
+   immutable BLAS sharing, piece upload tracking, and indirect validation),
+   PR #641 (`ZerefDragnee1l`: RT, poolheap, empty-piece, and staged-view leak
+   fixes with idle sweeps), PR #642 (`ZerefDragnee1l`: 64-stripe host descriptor
+   cache, weak stage references, 64 MiB PSO writer queue budget, video-set
+   pruning, DirectStorage scratch reuse, `U64Hasher` index map, and worker
+   thread limits), PR #654 (`beamdotdev`: Windows MMCSS `"Pro Audio"` audio threads via
+   `LARP_SOUND_THREADS`, adapted with dynamic `avrt.dll` loading, 1–2 ms wait
+   pacing, and above-normal fallback), PR #655 (DanteP / `RussianSanta12`:
+   high-performance multi-GPU adapter selection with dynamic `dxcore.dll`,
+   Streamline adapter movement detection, and enhanced barriers fallback), PR #716
+   (`java1202`: indirect compute `SPLIT = 4` above 1440p render sizes), PR #719
+   (`SophieTheDoe`: MVFG hudless frame-generation UI exclusion), PR #722
+   (`smacket-dev`: host-side XMA overlap carry state), PR #376 (`erdtreefaithful`:
+   adapter/driver/PIX-scoped native Windows PSO blobs with strict no-identity skip
+   and writer-budget bounds), PR #515 (`HolyRoses`: decoupled XMA ring/decoder
+   locking and 1-block round-robin scheduling), PR #608 (surgical GPU recording
+   and submission-prep CPU optimizations in `resource`, `finals`, `barriers`,
+   `fillclose`, and `list`), PR #708 (`Tuxeeee`: DualSense PS5 adaptive trigger
+   decoding fixes, light bar, and HID-over-SDL selection via `LARP_DUALSENSE`),
+   PR #724 (`smacket-dev`: `dstorage` spare queue vtable slots and opt-in
+   `LARP_TITLE_MEMORY=title` telemetry), PR #727 (`owsware`: preserved clustered
+   physical page mappings and slice protection tracking in `xmem`), PR #728
+   (`smacket-dev`: stopping native PlayStation controller rumble on exit and
+   restart), PR #741 (`Kal0s-design`: stripping UTF-8 BOM in `settings.ini`),
+   PR #745 & PR #803 (coordinated DLSS FG 2x/3x/4x GPU-bound pacer fence-wait
+   cap, step clamp, and 4x deadline anchoring), PR #746 (`controls.ini` F10
+   UI parser parity), PR #804 (borderless fullscreen DSC display dropout
+   protections via `LARP_NO_TEARING`, `LARP_BORDERLESS_EXACT`, and
+   `LARP_BORDERLESS_COMPOSED`), PR #2586 (`Dr.Jumbled` / `janvitos`: exact 11
+   cross-lane-free tiled shadow shaders in `Rule::LanePairs` with
+   `STRIPPED_GONE` preservation and regression test), and PR #3951 (`Dr.Jumbled`:
+   per-worker DirectStorage `ReOpenFile` handle pool with
+   `StorageDeviceSeekPenaltyProperty` HDD seek-penalty guard for ~4x faster NVMe
+   archive reads).
+
+2. CNF / initial `larp` (`1c2a608`) and Darner contributors
+   - License: GPL-3.0-or-later
+   - Contribution: Base Xbox Series compatibility layer design, DualSense HID
+     and trigger integration, button-prompt replacement, NVIDIA profile helper
+     (`nv-profile`), HDR10, and GPU driver crash workarounds.
+
+3. VIctory & MiniVI Contributors (v1 & v2 Compatibility)
+   - License: GPL-3.0-or-later
+   - Contribution: Clean-room asset policy tooling (`xtask`, `docs/asset-policy.md`),
+     MiniVI CLI (`play`) & `VICTORY_*` environment translation layer, single-file
+     embedded `shader-replace` packaging, PE32+ release verification, Wave 8B
+     (`1193611`) bounded APU/DSP audio offload workers, and MiniVI-Launcher /
+     GTAVI-Bench integration.
+
+4. iceboerg00/larp-amd (`19bb0d2`, `05e4140`, `f6954fc`, `96aa344`, `0f0ccbb`, `3655982`, `1a4d2dc`, `70dbed6`, `52b2746`)
+   - License: GPL-3.0-or-later
+   - Repository: https://github.com/iceboerg00/larp-amd
+   - Contribution: AMD Radeon GPU workarounds — BVH structure builder atomic
+     UAV memory fences (`LARP_BVH_FENCES`), 4 GiB element SRV null-view guard on
+     devices lacking byte-offset views, uniform heap-index `WaveReadLaneFirst`
+     reads across AMD GPUs (`LARP_HEAP_FIRST_LANE`), default `PORTABLE_VIEWS`
+     heap cap (`0f0ccbb` / `LARP_VIEW_HEAP`) preventing AMD RDNA 3/4 black
+     opaque geometry with embedded replacement shaders, RDNA 2 `LARP_QUAD_LIVE`
+     restoration, FidelityFX provider override (`LARP_FSR_VERSION`), 5 s log
+     flush delay before abort in `mips::unreached`, RDNA 2 `shows_structure` /
+     `SHIFT_STRUCTURE` shadow-ray light-slot guard (`1a4d2dc` / `70dbed6` in
+     `trace_shadow_rays.hlsli`, shadow-ray replacement shaders, and
+     `descriptor/host.rs`), and UTF-8 BOM stripping in `controls.ini` bindings
+     (`52b2746`).
+
+5. wizard369op/wizardslop (`6401c09`, `6218545`, `038d9de`, `182ee94`, `e32cea6`, `8a3eed0`)
+   - License: GPL-3.0-or-later
+   - Repository: https://github.com/wizard369op/wizardslop
+   - Contribution: AMD RDNA float fast paths (`LARP_RDNA_FLOAT`), partial
+     64-lane `half_sum` wave reductions, `MASK_ELSEWHERE` numeric retry,
+     32-lane fallback (`LARP_HOST_MAX_WAVE`, `LARP_HOST_RDNA`), RDNA 2 / RDNA 4
+     detection, pixel-only `HeapFirstLane` (`0`/`pixel`/`all`) and
+     `3e7c51f5a390d0f0` non-uniform hash addition (`LARP_HEAP_NONUNIFORM`),
+     RX 9000 `06a8af4c912176a2` default pipeline skip (`LARP_SKIP_PIPELINES`),
+     `LARP_EARLY_DEPTH`, `LARP_LOOP_LIMIT_KEEP`, and low-4 GiB placeholder
+     reservation for 32-bit title allocations (`LARP_LOW_MEMORY`).
+
+6. Tim-van-Oudheusden/VIctory-xmem-RDNA3 (`05604e2`, `f55a0e2`) & ReTerryDavis/ReVIctory (PR #37 / `073fc17`)
+   - License: GPL-3.0-or-later
+   - Repositories: https://github.com/Tim-van-Oudheusden/VIctory-xmem-RDNA3,
+     https://github.com/ReTerryDavis/ReVIctory
+   - Contribution: Offloading APU Opus decoding and DSP block convolutions
+     off the title's mixing thread (`LARP_AUDIO_OFFLOAD`, `LARP_APU_ASYNC`,
+     `LARP_DSP_ASYNC`).
+
+7. Gimzzy Contributors
+   - License: GPL-3.0-or-later
+   - Contribution: Design inspiration (reimplemented clean-room in MiniVI) for
+     unity (`audio_gain = 1`) DSP IFFT normalization (`1.0 / FFT_SIZE`,
+     `LARP_DSP_GAIN`, `LARP_DSP_CONVOLVE`) eliminating convolution overdrive
+     clipping, all-core menu pipeline pre-compilation, and 90-second stuck
+     pipeline timeout safeguards.
+
+8. Zelbrad/VIda-LARP (`6426a77`)
+   - License: GPL-3.0-or-later
+   - Repository: https://github.com/Zelbrad/VIda-LARP
+   - Contribution: Per-run `LARP_SET_<KEY>` environment overrides for title
+     field settings (`crates/larp-hle/src/settings.rs`).
+
+9. VIctory Community RT-Off Ambient Fallback Authors
+   - License: GPL-3.0-or-later
+   - Repositories / References: `beloooo` (`VIctory-Belobug-AMD`),
+     `lobomfz/VIctory-xmem` (PR #186), `ReTerryDavis/ReVIctory` (commit
+     `40b5f9c`), `HUAXIANs/VIctory-RTX`, `VIctory-7900XTX`
+   - Contribution: Clean-room compute indirect lighting, specular ray-miss,
+     stencil-aware resolve, volumetric air, and translucent volume (`alpha`)
+     fallback (`crates/larp-gpu/src/ambient.rs`) for `LARP_HW_RT=0` and
+     non-DXR GPUs, adapted to v2.0 enhanced barriers and descriptor tables.
+
+10. gamingwithhomie/larp (PR #755, #779, #1036, #1040, #1041, #1055, #1056, #1057; commits `5b29228`, `0a931de`, `9d68c33`)
+    - License: GPL-3.0-or-later
+    - Repository: https://github.com/gamingwithhomie/larp
+    - Contribution: Surgical runtime and startup optimizations re-applied
+      for v2.0 — scoped HW RT UAV barriers, adaptive Wine `LARP_GUARD_HOT`,
+      Wine/AMD prepass & sparse defaults (#755); `record_plane_pass` state
+      hoisting (#1041); truthy `LARP_PRELOAD` and trimmed `LARP_PRELOAD_FLUSH_S`
+      (#1036); `nv-profile` `-137` elevation hint (#1055); native `16:10`
+      modes and 16:9 HUD viewport letterboxing (#1057); `F1` / `F10` HDR
+      toggle (#1040); zero-shader-cache startup fast paths (`Host::root_signatures`,
+      `Translated::plan`, `program_store_flags`, `GraphicsState::hash_description`,
+      `rect_gs_cache`, `ListedShaders` parallel hashing & `seed_disk`,
+      compute-first `flush_listed_batch`, `known_on_disk` O(1) PSO index,
+      and 4-shard lazy-dir PSO writer in `blobs.rs`) (#779, #1056); and
+      runtime CPU/memory wins — stack `[Option<ID3D12DescriptorHeap>; 2]` in
+      `sync_heaps`, targeted RT copy scratch UAV barriers, `retire_release` in
+      shadow & staged descriptor drops (with >= 32 view threshold reap), and
+      lock-free `RangeSet` + `ANY_TAKEN` release clearing in `regions.rs`
+      (`5b29228`, `0a931de`, `9d68c33`, fitted without bypassing MiniVI's
+      11-reclaimer GPU-idle `sweep_settle` invariant).
+
+11. RicerBoy/DropItLikeItsHot (commits `fbd2a3a4`, `84779706`, `f0be0ee2`, `a3a70673`, `3438e265`, `dae497b1`, `96212805`, `e3889c0c`, `0ccc025c`)
+    - License: GPL-3.0-or-later
+    - Repository: https://github.com/RicerBoy/DropItLikeItsHot
+    - Contribution: NVIDIA DXCache background `VirtualUnlock` working-set
+      trimmer with pressure re-trim (`drivercache.rs`), 64 KiB host list reuse
+      cap (`LARP_LIST_KEEP_KB`) and per-frame `WHOLE` clear, non-blocking
+      in-world graphics & quad PSO compilation (`make::try_ready`,
+      `GraphicsState::screen_pass`, `LARP_COMPILE_ASYNC`, `LARP_CULL_FIRST`,
+      `used-pipelines.txt` persistence), DirectStorage ring-buffer unpacked
+      disk cache (`LARP_DSTORAGE_CACHE_GB`, `LARP_DSTORAGE_HIT_DIRECT` on
+      transient `Destination::Buffer` only), mapped texture mip-level clamps
+      (`LARP_FILLED_LEVELS`, release-enabled `mapped_bytes`), `ExecuteIndirect`
+      compute-refusal argument guarding + DRED-next-start safety & adapter
+      capabilities reporting (`indirect.rs`, `hostcaps.rs`, `LARP_REFUSE_PIPELINES`),
+      and XMA lead buffering + dry-hold + cross-buffer frame stitching
+      (`LARP_AUDIO_PRIORITY`, `LARP_AUDIO_BUFFER_MS`, `LARP_XMA_HOLD_MS`,
+      `LARP_XMA_REFILL`, `LARP_XMA_CARRY`, `LARP_XMA_KEEP_DRY`, fitted to
+      MiniVI's decoupled `voice`/`ring` locking and dynamic `avrt.dll` loading).
+
+12. JustNowaa/JustCity (title thread-priority clamp & lock-free region tracking design)
+    - License: GPL-3.0-or-later
+    - Contribution: `SetThreadPriority` HLE non-`TIME_CRITICAL` title thread
+      clamp (`LARP_TITLE_PRIORITY_MAX`, preserving `THREAD_PRIORITY_TIME_CRITICAL`
+      for audio/timing threads) and runtime contention reductions integrated
+      in Wave 2.0-G3.
+
+13. gamingwithhomie/larp (PR #1070, #1084, #1122, #1146, #1162, #1200, #1202, #1207, #1218, #1256, #1278, #1434, #1458; commits `b76c36ce`, `1cb294f7`, `6d3ec940`)
+    - License: GPL-3.0-or-later
+    - Repository: https://github.com/gamingwithhomie/larp
+    - Contribution: Wave 2.0-G4 runtime, VRAM, input, and HDR improvements —
+      guarded game TAA bypass with external upscalers (`b76c36ce`); `RwLock`
+      RT structure reads and cached `empty_gpu`/`counts_gpu` addresses
+      (#1202); hoisted `TRIANGLES` 3x4 transform loads (#1278); idle `query::drawn`
+      skip & `#[cfg(feature = "diagnostics")]` gating in `halves.rs` (#1200);
+      last-writer fast path for repeated identical copy spans (#1070); earlier
+      mip ceiling enforcement (`LARP_KEPT_MIPS_MB`) & 5 s idle upload arena
+      trim (#1256); `LARP_HOST_RAM_FLOOR_MB` card-copy RAM floor (#1162);
+      auto stream-budget lowering under 10 GiB when unset (#1122); 64 MiB
+      snapshot pool cap & outside-lock eviction drops (#1434); direct 1:1
+      mouse camera default (`1cb294f7`); 1x1 centre-locked mouse capture
+      (#1084); Modern/Classic/Custom control profiles, vehicle controls,
+      walk key, LMB melee, ADS sensitivity, puzzle stick-drag keys, and
+      pilot-seat flight keys (#1207, #1458); `controls` input-mode menu row &
+      locale strings (`6d3ec940`); HDR10 base-plane selection for custom
+      resolutions (#1146); and physical-pixel swap-chain vs monitor comparison
+      (#1218).
+
+14. gamingwithhomie/larp (PR #1090; commit `cedb20e1`, `brunofgmag`)
+    - License: GPL-3.0-or-later
+    - Repository: https://github.com/gamingwithhomie/larp
+    - Contribution: Replacement compute shader `1aa247ed3653b616.compute.hlsl`
+      (`water_shading:CS_TransmissionVolumetrics_GenerateTiles`), eliminating
+      32-lane wave mosaic dark water tiles around local lights.
+
+15. gamingwithhomie/larp (PR #939, #1135, #1329, #1436, #1475, #1492, #1549, #1560, #1576, #1585, #1586, #1629, #1640, #1662, #1679, #1751, #1858)
+    - License: GPL-3.0-or-later
+    - Repository: https://github.com/gamingwithhomie/larp
+    - Contributions:
+      * PR #939: Re-record placed view descriptors via `host.remake` on
+        explicit writes so stale key matches cannot drop live slots.
+      * PR #1135: Label upscaler, DLSS-FG input copy, HUD-less copy, and
+        post-upscaler work in `LARP_CARD_TIMES` GPU frame zones.
+      * PR #1329: Recreate the swapchain via `IsWindow` when the title
+        destroys or replaces its window handle.
+      * PR #1436: Cache block size `log2` in texture `Layout` and speed up
+        3D thick mip-chain tiling/detiling with thread-local scratch reuse.
+      * PR #1475: Opt-out (`LARP_CHILD_GUARD`) null-vtable guard on child
+        entity traversal.
+      * PR #1492: Command queue suspend/resume methods (`0xb8`/`0xc0`) with
+        timeline settle.
+      * PR #1549: Bound DirectStorage head-of-line queue bypass for fairness
+        (`MAX_HOL_BYPASS`) and cap default DirectStorage workers by installed
+        host RAM.
+      * PR #1560: Track in-play pipeline creation splits (blob-backed vs.
+        compiled) and total blocked wait duration.
+      * PR #1576: Eliminate O(N^2) stamped-prefix rescans and double-locking
+        in `slotfree::defer`.
+      * PR #1585: Reuse scratch buffers and optimize hot loops across
+        `bcpack`, `xma`, `apu`, `audio`, `dsp`, and `files`.
+      * PR #1586: Catch panics in pipeline translation and make workers and
+        wake waiters cleanly (runtime worker recovery only; zero shader
+        translation changes).
+      * PR #1629: Add opt-in `LARP_WAIT_SPIN_US` polling before blocking on
+        non-alertable single-object title waits (off by default, capped at
+        200 us).
+      * PR #1640: Keep quad mask pipeline variants resident while commit
+        headroom holds and avoid blocking frames on non-lasting quad mask
+        variants (`LARP_QUAD_VARIANT_WAIT`).
+      * PR #1662: Reuse mip detile scratch vectors across texture slices.
+      * PR #1679: Compact shader replacement lookup keys (`ReplacementHash`)
+        to avoid per-lookup `String` allocations.
+      * PR #1751: Apply `LARP_HOST_NAME` before `run::menu_choices` queries
+        the NVIDIA API so early `winmm.dll` proxies observe the configured host
+        executable name.
+      * PR #1858 (`3a4c0c7`): Prime the title's 25 static samplers in a fixed
+        creation order on native Windows NVIDIA (`samplers.rs`) and include
+        their places in cached pipeline blob keys.
+
+16. gamingwithhomie/larp (PR #748, #1006, #1033, #1092, #1249, #1293, #1317, #1347, #1426, #1491, #1505, #1522, #1531, #1691, #1760, #1769, #1897; commits addb9cc, 4e4e005, 1903165, ca51378, b7a19c6, eae4837, 44bcc6d, 282e5f2, 68da316, 085f157, 3d1a55a, 2a2078f, de9b9cd, eb85fe3, 73cc417, 3782be1, e6a5d54, 71db814, 2d63cd7, 16a6aa1)
+    - License: GPL-3.0-or-later
+    - Repository: https://github.com/gamingwithhomie/larp
+    - Contributions (`v2.1.0` shader & runtime batch):
+      * PR #1691 (`3782be1`, `e6a5d54`): Fix water-reflection / night silhouette
+        halos and wave32 reflection, probe, and shadow passes (`alike.rs`
+        scalar-maker tracing, `whole.rs`, `idle_lds_reads.rs`), and revert the
+        automatic game-TAA bypass for external upscalers.
+      * PR #1006 / #1033 (`4e4e005`, `1903165`, `ca51378`, `b7a19c6`, `eae4837`):
+        Preserve scalar `R32_UINT` classifier UAV views (`uint_buffer`) and emit
+        typed integer buffer atomics (`buffer_atomic`) for heap-picked 32-bit
+        integer views (`integer_view`).
+      * PR #1505 batch — PR #1092 (`44bcc6d`), PR #1249 (`282e5f2`), PR #1293
+        (`68da316` = `0184c6d` + `8f45a5c`), PR #1347 (`085f157` = `0d2f75b` +
+        `214411c` + `0eeeb08` + `431c053`): Decode lookup tables, zero-alloc
+        `valu_dwords`, `Successors`, indexed `Readers`, fixed `MD5_K`,
+        `CS_ShadowRenderTiledMiscCB` `Rule::LanePairs`, integer `image_load`
+        (`textureLoad.i32`), and descriptor-join wave-wide skip widening with
+        non-uniform fallback (`split_join`).
+      * PR #1769 (`2d63cd7`): Accelerate shader translation with lazy
+        `whole_blocks`, flat `pdom`, batched `split_join`, `InstSet::remove`
+        guard, and hash-chained `Bools` / dirty-tracked `paths`.
+      * Runtime wins — PR #748 (`addb9cc`), PR #1317 (`3d1a55a`), PR #1426
+        (`2a2078f`), PR #1491 (`de9b9cd`), PR #1522 (`eb85fe3`), PR #1531
+        (`73cc417`), PR #1760 (`71db814`), and PR #1897 (`16a6aa1`): Clear
+        pending scripted button releases on new steps, collision-safe `zip-logs`
+        archive creation, warnings for unusable replacement shader folders,
+        opt-in `LARP_TITLE_MEMORY=title` per-region memory accounting, `0x`-prefixed
+        `LARP_LEAVE_OUT` parsing, queue suspend flight-landing test hook,
+        lossless legacy game-save migration on read failure, and fallback lookup
+        for plain `target\shader-replace`.
+
+17. gamingwithhomie/larp (PR #1161, #1315, #1926, #1997, #2066, #2135, #2136, #2203, #2210; commits 402057, 2cf1ff7, 217c7e, 111bb0d, a1635a)
+    - License: GPL-3.0-or-later
+    - Repository: https://github.com/gamingwithhomie/larp
+    - Contributions (`v2.1.0-test.2` VRAM & runtime perf/stability batch):
+      * PR #1161 (`Logan1h`, `402057`): Signal `Host::copy_fence` immediately
+        after submission uploads (`Host::signal_copies`) to overlap copy-queue
+        work with submission preparation.
+      * PR #1315 (`MertBak`, `2cf1ff7`): Prevent `F1`/`F10` settings menu close
+        and key rebinds from wedging input on analog stick drift or stuck keys
+        (`Swallow`, `SWALLOW_MAX`, `MENU_CAPTURE`).
+      * PR #1926 (`eipastel`, `217c7e`): Look up mapped view aliases in a
+        single pass (`titleviews::aliases_of_range`, `watch::views_mapped`).
+      * PR #1997 (`MertBak`, `111bb0d`): Zero-copy catalog parsing
+        (`Listed<'a>`, `ShaderList`, `short_hash`) and startup-scoped
+        `Arc<GraphicsState>` deduplication with cached `describe()`
+        (`GraphicsStates`).
+      * PR #2066 (`aptenstudio`, `a1635a`): Treat passed-over rectangle
+        geometry-stage fallback compilations as skipped (`Fallback::PassedOver`),
+        not refused (`with_rect_fallback`).
+      * PR #2135 (`4ledmt`): Guard quad-variant and used-pipeline residency on
+        card VRAM pressure (`DRAWN_VRAM_LOW`, `refresh_drawn_vram_guard`) and
+        add `LARP_DRAWN_PIPELINE_LIMIT`.
+      * PR #2136 (`4ledmt`): Floor `< 10 GiB` automatic stream budgets at
+        `AUTO_LEAST` (`1536 MiB`) in `pager.rs` with one-shot warning and accept
+        `title` as an explicit uncapped `--stream-budget` / `LARP_STREAM_BUDGET`
+        override.
+      * PR #2203 (`Gauss999`): Lend the lowered stream pool budget while the
+        title holds its streaming pause (`STREAMING_PAUSE`, `cardmem::room`,
+        `Locked::lend` / `repay`) and repay smoothly once the pause ends.
+      * PR #2210 (`GX-Swjtu`): Capture the real executable basename
+        (`nvprofile::own_name`) before `LARP_HOST_NAME` masks the module path
+        and reuse the single startup NVIDIA shader-heap query in both settings
+        and `advisor::check`.
+
+18. hawttawtyprincess/CNF-KittyGasm (commit `8482ade`, `hypertxtc` / `hawttawtyprincess`)
+    - License: GPL-3.0-or-later
+    - Repository: https://github.com/hawttawtyprincess/CNF-KittyGasm
+    - Contribution: Null staged descriptor slots and reset view shifts in
+      `Kept::drop` (`crates/larp-gpu/src/descriptor/stage.rs`) before
+      `Staged::drop` returns the slot and retires its resource.
+
+19. gamingwithhomie/larp (PR #2206; commit `ffeab70`, `aptenstudio` / `Dr.Jumbled`)
+    - License: GPL-3.0-or-later
+    - Repository: https://github.com/gamingwithhomie/larp
+    - Contribution (`v2.1.0-test.3` NVIDIA DXCache upgrade guard): Encode native
+      Windows NVIDIA static-sampler places and `GENERATION` in an unused sentinel
+      static sampler (`samplers::sentinel`, `host.rs`, `host/tests.rs`) inside
+      the serialized D3D12 root signature so stale driver cache entries and
+      pre-sentinel pipeline blobs cannot be reused across upgrades.
+
+20. gamingwithhomie/larp (PR #840 / #1525, #1326, #1380, #1617, #1651, #1669, #1672, #2017; commits `7bcc875`, `0152f15`, `c2549c2`, `658645a`, `105be52`, `174ff25`, `32fbe23`, `018661f`) & lobomfz/VIctory-xmem (PR #273; commit `f9b5585`)
+    - License: GPL-3.0-or-later
+    - Repositories: https://github.com/gamingwithhomie/larp,
+      https://github.com/lobomfz/VIctory-xmem
+    - Contributions (`v2.1.0-test.4` DualSense USB haptics, light bar & trigger intensity):
+      * gamingwithhomie/larp PR #840 / #1525 (`MertBak`, `7bcc875`), PR #1380
+        (`0152f15`), PR #1651 (`c2549c2`), PR #1617 (`658645a`), PR #1669
+        (`105be52`), and lobomfz/VIctory-xmem#273 (`f9b5585`): Full PS5 DualSense
+        stack — USB `PadHaptics` 4-channel WASAPI actuator streaming
+        (`gameinput/haptics.rs`) with stale/stereo endpoint skipping and fast
+        reconnect wake, PS5 R2 vehicle throttle notch (`vehicle_notch.rs`),
+        PS5 dual-motor rumble split (`ps5_rumble.rs`), DualShock 4 RGB light bar,
+        per-trigger rumble fallback preservation (`per_trigger`), and idempotent
+        trigger/motor release on connect, disconnect, console close, and exit.
+      * PR #2017 (`174ff25`): Shared word-valued environment variable reader
+        (`larp_core::switch::word`, `word_in`) used by `LARP_DS_TRIGGER_STRENGTH`.
+      * PR #1326 (`MertBak`, `32fbe23`): Live `F10 → Controls → Pad` controls for
+        DualSense light bar (`ds_lightbar`), USB `PadHaptics` mode (`ds_haptics`),
+        and actuator gain (`haptics_gain`) with 9-language localization.
+      * PR #1672 (`MertBak`, `018661f`): Live PS5-style DualSense trigger
+        intensity scaling (`Strong`, `Medium`, `Weak`, `Off` via
+        `LARP_DS_TRIGGER_STRENGTH` and `F10 → Controls`) in `ps5_trigger.rs` and
+        `playstation.rs`.
+
+21. CaullenOmdahl/Boxon (commits `19db553`, `fe60e06`, `520f3a7`)
+    - License: GPL-3.0-or-later
+    - Repository: https://github.com/CaullenOmdahl/Boxon
+    - Contributions (`v2.1.0-test.5` zero-cache CPU, bandwidth & 1%-low
+      efficiency improvements):
+      * Commit `19db553`: 64-way address-striped write-watch journals and locks
+        (`JOURNALS`, `WRITE_WATCH_LOCKS`), `PUBLISHED` clean-guard atomic
+        bitmap + per-block `REGION_EPOCHS` zero-alloc fast paths, unaliased
+        off-lock VEH block opening (hardened with per-stripe `BLOCK_LOCKS`
+        serialization), `partition_point` sorted `AHEAD` range checks, 4 KiB
+        sub-page dirty bitmasks (`SUB_JOURNALS`), and 2 MiB `cold_skip` chunk
+        cursor skipping (`crates/larp-gpu/src/cold_skip.rs`, `watch.rs`,
+        `shadow.rs`).
+      * Commit `fe60e06`: Native Windows AMD default PSO warmup worker cap
+        (`WIN_AMD_BUSY_CAP = 4` in `crates/larp-gpu/src/pipeline/make.rs`) and
+        dynamic `avrt.dll` (`AvSetMmThreadCharacteristicsW` / `"Games"`) MMCSS
+        priority elevation on the `larp-land` and `larp-relay` worker threads
+        (`crates/larp-gpu/src/host.rs`).
+      * Commit `520f3a7`: Hybrid sleep + 1.5 ms spin tail frame pacer in
+        `crates/larp-gpu/src/frame.rs`.
+
+22. larpcity/larp (PR #1716, #1717, #2100, #2392, #2485, #2490, #2537, #2544, #2546; commits `45ea36c`, `bc0ba8d`, `6e5e678`, `feb3edc`, `f4223d7`, `d256160`)
+    - License: GPL-3.0-or-later
+    - Repository: https://github.com/larpcity/larp
+    - Contributions (`v2.1.0-test.6` zero-cache GPU allocation, detiling, virtual
+      memory, DLSS Turing/Ampere, and PlayStation touchpad batch):
+      * PR #1717 (`eipastel`, `45ea36c`): Shared 16 MiB heaps for `<= 1 MiB`
+        GPU-owned host copies (`crates/larp-gpu/src/ownedslab.rs`, `shadow.rs`).
+      * PR #1716 (`AntoanBG3`, `bc0ba8d`): Macro-tile cache-line coalesced
+        `detile`/`tile` and static `SWIZZLE_TABLES` LUTs (`crates/larp-formats/src/texture.rs`,
+        `crates/larp-formats/tests/detile_bench.rs`).
+      * PR #2392 (`eipastel`, `6e5e678`): Skip redundant edge placeholder splits
+        in `xmem::join` via `Placeholders::starts`/`ends` (`crates/larp-hle/src/modules/xmem.rs`).
+      * PR #2100 (`aptenstudio`, `feb3edc`) & PR #2537 (`prikhi`): Composed
+        `Counting<MiMalloc>` allocator (`crates/larp-gpu/src/copystat.rs`,
+        `apps/larp/src/main.rs`, `apps/larp/src/bin/larp.rs`) and `Counting::realloc`
+        drop-before-realloc big-block race fix.
+      * PR #2546 (`barisuraz`): Pre-Ada NVIDIA Turing/Ampere PCI ID detection
+        and default DLSS Preset E (`crates/larp-gpu/src/host.rs`, `dlss.rs`,
+        extended with `0x2000..=0x20ff` GA100/A100).
+      * PR #2544 (`BeegSchmooze`): Honor `LARP_KEPT_MIPS_MB` when no card
+        budget is reported (`crates/larp-gpu/src/mips.rs`), preserving MiniXS
+        `< 11 GiB` ceiling scaling.
+      * PR #2485 (`MertBak`, `f4223d7`): Map `SDL_GAMEPAD_BUTTON_TOUCHPAD` (20)
+        to `VIEW` (`crates/larp-hle/src/modules/gameinput/sdl.rs`).
+      * PR #2490 (`MertBak`, `d256160`): DualSense & DualShock 4 capacitive
+        touchpad map pan/pinch-zoom, gameplay D-pad swipes, and `split` click
+        mode via `LARP_DS_TOUCHPAD` (`crates/larp-hle/src/modules/gameinput/touchpad.rs`,
+        `playstation.rs`, `gameinput.rs`, `mapmouse.rs`, `docs/`).
+
+23. larpcity/larp (PR #2007, commit `ecbd66e`)
+    - License: GPL-3.0-or-later
+    - Repository: https://github.com/larpcity/larp
+    - Contributions (`v2.1.0-test.7` zero-cache warm pipeline manifest,
+      catalog seeding hardening, device2 caching, and worker priority inheritance):
+      * Selective zero-cache port of PR #2007 (`Dr.Jumbled` / `aptenstudio`,
+        `ecbd66e`): `warm-manifest-v1.bin` (`LARP_WARM_MANIFEST`) keyed by
+        executable, translation settings, shader replacement identity, driver
+        version, static sampler identity, D3D12 runtime modules, and
+        non-runtime switches (`crates/larp-gpu/src/pipeline/manifest.rs`,
+        `shader_replace.rs`, `pipeline/samplers.rs`, `pipeline/blobs.rs`),
+        `FileFingerprint` / `SeedFingerprints` catalog index hardening
+        (`crates/larp-gpu/src/pipeline/created.rs`), `ID3D12Device2` caching
+        (`crates/larp-gpu/src/pipeline/host.rs`), and `Pending.maker` /
+        `boost_maker` / `boost_on_pop` worker priority inheritance +
+        extended hold-end diagnostics (`crates/larp-gpu/src/pipeline/make.rs`).
+
+24. larpcity/larp (PR #1448, commit `5807999`) & Community Tester Sott
+    - License: GPL-3.0-or-later
+    - Repository: https://github.com/larpcity/larp
+    - Contributions (`v2.1.0-test.8` present fast-path, DXR 1.1 TMin/rsqrt UB
+      guards, warm-manifest capture exclusion, and startup NVIDIA heap check):
+      * PR #1448 (`ExzoTikStyle`, `5807999`): Fast-path `Host::execute_own`
+        bypassing `Host::submit`, lock-free `REGISTERING` / `IdleRetireGateGuard`
+        / `SUBMIT_WINDOW` retirement synchronization, `Host::sweep` settle
+        extraction, and `present_back_end_transitions` skipping the redundant
+        backbuffer barrier when the overlay is hidden (`crates/larp-gpu/src/host.rs`).
+      * Tester **Sott**: DXR 1.1 `TraceRayInline` `TMin < 0` (`0.0f <= _1148`)
+        and zero-length `rsqrt` guards (`shaders/replace/0873f80dd84a3c5c.compute.hlsl`,
+        `shaders/replace/32ed072b9f845048.compute.hlsl`), `TRIANGLES::vertex()`
+        empty-mesh `vertices == 0u` guard (`crates/larp-gpu/src/rt.rs`), and
+        unused `windows-core` workspace dependency cleanup (`Cargo.toml`).
+
+25. larpcity/larp (PR #1557, commit `54bf91a`; PR #1230, commit `d964563`)
+    - License: GPL-3.0-or-later
+    - Repository: https://github.com/larpcity/larp
+    - Contributions (`v2.1.0-test.9` zero-cache CPU draw-call & submission
+      overhead reductions):
+      * PR #1557 (`54bf91a`): Fixed-function state deduplication (`set_topology`,
+        `set_viewports`, `set_scissors`, `set_blend_factor`, `set_stencil_ref`,
+        `set_depth_bounds` with bitwise `to_bits()` float comparisons, empty
+        viewport/scissor non-suppression, and `set_again()` / `clear()`
+        invalidation) and direct `list.list7.OMSetDepthBounds` avoiding per-call
+        `QueryInterface` (`crates/larp-gpu/src/draw.rs`).
+      * PR #1230 (`d964563`): Skip submitting untouched empty title-owned
+        command lists in `Host::submit` while guarding buffers/global barriers,
+        occlusion queries, internal layer lists, and PIX captures, with
+        `LARP_OPT_SKIP_UNTOUCHED_LISTS` defaulting ON (`crates/larp-gpu/src/{allocators.rs,barriers.rs,cardzones.rs,host.rs,list.rs,perf_flags.rs,query.rs,rt.rs}`).
+
+26. iceboerg00/larp-amd (`750aabb`) & larpcity/larp (PR #2233 / `dc8fb7b`, PR #1723 / `1759379`, `c17045a`, `a703016`, PR #2549)
+    - License: GPL-3.0-or-later
+    - Repositories:
+      * https://github.com/iceboerg00/larp-amd
+      * https://github.com/larpcity/larp
+    - Contributions (`v2.1.0-test.10` shader compiler speedup, AMD Wave64/RX 9000
+      fixes, FSR FG version pin, and Wave32 see-through tiled shadow fix):
+      * `iceboerg00/larp-amd@750aabb`: Wave64 compute retry without early-outs
+        and skips in `emit_forms`, `!host_uses_wave32()` guard in `translate()`,
+        and `[WaveSize(32)]` on four replacement compute shaders
+        (`crates/larp-shader/src/emit/mod.rs`, `shaders/replace/{136986812880cead,6871d6e4b3ac9a10,926c46bab3b86bd6,a10179ab7eda0dc3}.compute.hlsl`).
+      * `larpcity/larp` PR #2233 (`Dr.Jumbled` / `aptenstudio`, `dc8fb7b`):
+        Subset-pruned `Walked` cache in `Lower::live_edges`, `Readers`
+        descriptor/sampler indices, retry-invariant `Fixed` table hoisting,
+        `widen_with` initial `first` reuse, `deep` `without_skips` caching,
+        open-addressed `Bools::unique` + growable `Bools::memo` BDD tables,
+        and `crates/larp-shader/tests/sources.rs` completeness guard
+        (`crates/larp-shader/src/emit/{mod.rs,lower.rs,halves.rs}`,
+        `crates/larp-shader/src/structure.rs`, `crates/larp-shader/tests/sources.rs`).
+      * `larpcity/larp` PR #1723 (`SnakeD`, `1759379`) & `c17045a`: Keep
+        uniform and non-uniform `createHandleFromHeap` index values apart in
+        `Module::merge` (`heap_index_kinds`, `kinds_apart`) while still merging
+        indices of the same kind (`alt_known`, `alt_read`, `alt_joins`) to fix
+        RX 9000 `amdxc64` crashes without DXIL bloat
+        (`crates/larp-shader/src/emit/bitcode/opt.rs`).
+      * `larpcity/larp@a703016` (cherry-picked from `iceboerg00/larp-amd@3bf93ae`):
+        `LARP_FSR_FG_VERSION` FidelityFX frame generation version pinning via
+        `ffxOverrideVersion` with automatic newest-version fallback
+        (`crates/larp-gpu/src/{ffx.rs,fsrfg.rs}`, `docs/environment-variables.md`).
+      * `larpcity/larp` PR #2549 (`janvitos`): `Rule::LanePairs` for
+        see-through tiled shadow compute shaders `0xab5455fc6abb804f`,
+        `0x31d703207b51549a`, and `0x1d44a723bdebbf27`, plus regression test
+        (`crates/larp-shader/src/emit/by_hash/whole.rs`,
+        `crates/larp-shader/tests/by_hash_rules.rs`).
+
+27. larpcity/larp (`7c24b49` / PR #709, `709f863` / PR #2288, `de9b7f4` / PR #2761, `6410ff7` / PR #2470 / PR #2516, PR #2259, PR #2626, PR #2756)
+    - License: GPL-3.0-or-later
+    - Repository: https://github.com/larpcity/larp
+    - Contributions (`v2.1.0-test.11` zero-cache stability, AMD phone photos,
+      and controls / ultrawide UX polish):
+      * `larpcity/larp@7c24b49` (PR #709, ported from `Victory-xmem` PR #466 by
+        `vMohammad24`): Wrap the 16-bit range allocator's `slot_ensure` in its
+        own recursive lock and reject `-1` in `is_free_node_head`
+        (`apps/larp/src/{hooks,run}.rs`, `crates/larp-game/src/hooks.rs`).
+      * `larpcity/larp@709f863` (PR #2288): Use `wrapping_mul` in `clwb_loop`
+        emulation near `u64::MAX` (`crates/larp-loader/src/crash.rs`).
+      * `larpcity/larp@de9b7f4` (PR #2761): Refuse GPUs missing
+        `SV_Barycentrics` or SM 6.6 mesh shaders at startup with a clear
+        user-facing error (`crates/larp-gpu/src/host.rs`).
+      * `larpcity/larp@6410ff7` (PR #2470 / PR #2516): Log and crash-log a
+        hook's lost return before aborting (`apps/larp/src/copyback.rs`,
+        `crates/larp-hle/src/{lib,mapmouse,mousehook,vehicle}.rs`).
+      * `larpcity/larp` PR #2259: Bracket `copy_into_block` with a `COPY_SOURCE`
+        barrier (or copy-before/after barriers) to fix black in-game phone
+        photos on AMD (`crates/larp-gpu/src/{barriers,host,list,resource}.rs`).
+      * `larpcity/larp` PR #2626: Back F10 controls rows (`sensitivity`,
+        `invert_y`, `wheel_invert`, `vehicle_auto_center`, `mouse_camera`) with
+        `LiveStore` so edits survive key rebinds, decode UTF-16 `controls.ini`,
+        preserve UTF-8 BOM, and guard first-time atomic saves
+        (`crates/larp-hle/src/modules/gameinput/mouse.rs`,
+        `crates/larp-hle/src/settings/{extra,look}.rs`,
+        `docs/controls-and-input.md`).
+      * `larpcity/larp` PR #2756: Separate map camera vs. UI interface areas
+        on ultrawide and hide the Windows arrow cursor over the map
+        (`crates/larp-gpu/src/planes.rs`, `crates/larp-hle/src/mapmouse.rs`,
+        `crates/larp-hle/src/modules/gameinput/mouse.rs`).
+
+28. larpcity/larp (`2d5e37d` / PR #2502, `d165fd6` / PR #1825, `0aa3fc8` / PR #2772, PR #1416, PR #2038) & hawttawtyprincess/CNF-KittyGasm (`e21679f`)
+    - License: GPL-3.0-or-later
+    - Repositories:
+      * https://github.com/larpcity/larp
+      * https://github.com/hawttawtyprincess/CNF-KittyGasm
+    - Contributions (`v2.1.0-test.12` zero-cache security, GPU ABI, input,
+      upscaler sanitizer, live button prompts & RDNA 4 cold-compile batch):
+      * `larpcity/larp@2d5e37d` (PR #2502): Automated anti-malware
+        issue/comment dropper guard workflow, adapted with SHA-pinned
+        `actions/github-script` for `Androtim/MiniXS`
+        (`.github/workflows/anti-malware-comments.yml`).
+      * `larpcity/larp@d165fd6` (PR #1825): Fix 64-byte `ResourceDesc1`
+        (`D3D12_RESOURCE_DESC1`) ABI layout, unaligned reads, padding-safe
+        `desc1_words`, `allocation_info2` 64-byte stride, and
+        `DXGI_FORMAT_SAMPLER_FEEDBACK_*` rejection (`crates/larp-gpu/src/resource.rs`).
+      * `larpcity/larp@0aa3fc8` (PR #2772): Route presenter window messages
+        (`WindowMessageHandler`, `on_presenter_message`,
+        `dispatch_presenter_message`, `SC_KEYMENU` suppression) and retarget
+        Raw Input / per-HWND cursor ownership on capture
+        (`crates/larp-gpu/src/{host.rs,lib.rs}`,
+        `crates/larp-hle/src/modules/{lifecycle.rs,gameinput/mouse.rs}`,
+        `crates/larp-hle/src/settings.rs`).
+      * `larpcity/larp` PR #1416 (`ZerefDragnee1l`): Sanitize non-finite
+        scalars (`sanitize_jitter`, `sanitize_mv_scale`, `sanitize_scalars`) in
+        DLSS and bitwise IEEE-754 finite checks, negative linear RGB retention,
+        and unclamped HDR gain in NIS
+        (`crates/larp-gpu/src/{dlss.rs,sharpen.rs,nis/NIS_Scaler.h}`).
+      * `larpcity/larp` PR #2038: Live real-time Scaleform button prompt
+        switching across KB+M, Xbox, and PlayStation (`Mode::Dynamic` /
+        `Mode::Fixed`, `ShapeMeshProvider` live shape swap,
+        `InputPromptTracker`, and SDL3 `classify_sdl_pad`), adapted to preserve
+        `input_icons.gfx` + `gamepad_icons.gfx` allowlist, colon-free `darner_`
+        tags, and self-re-entry guard
+        (`apps/larp/src/run.rs`,
+        `crates/larp-game/src/{prompts.rs,prompts/hook.rs,prompts/hook/live.rs}`,
+        `crates/larp-hle/src/modules/{gameinput.rs,gameinput/mouse.rs,gameinput/sdl.rs}`).
+      * `hawttawtyprincess/CNF-KittyGasm@e21679f`: Scope `WIN_AMD_BUSY_CAP = 4`
+        strictly to AMD RDNA 4 GPUs (`0x1002:0x75xx` / RX 9000 / Radeon AI PRO
+        R9000 via `Host::is_amd_rdna4` / `is_amd_rdna4_adapter`) so RDNA 2/3
+        AMD GPUs compile pipelines across all available CPU cores
+        (`crates/larp-gpu/src/{host.rs,pipeline/make.rs}`,
+        `docs/environment-variables.md`).
+
+29. arthurvanl (`blueoutpost/CNF-Larp-linux-amd`), CaullenOmdahl (PR #495, PR #496) & larpcity/larp (`f91f97b`, `29ca96b`, `f243a15`, `4869b47`, `5e6f497`)
+    - License: GPL-3.0-or-later
+    - Repositories:
+      * https://github.com/blueoutpost/CNF-Larp-linux-amd
+      * https://github.com/Androtim/MiniXS
+      * https://github.com/larpcity/larp
+    - Contributions (`v2.1.0-rc.1` AMD-gated coherent UAVs, F3 stream budget HUD,
+      opt-in streamed mip cap, and upstream safety hardening):
+      * `arthurvanl` (PR #493, ported from `blueoutpost/CNF-Larp-linux-amd` for
+        `larpcity/larp` issue #1119): Mark UAVs globally coherent and emit
+        no-op stores on read-only typed heap UAV loads in barrier-exchanging
+        compute shaders to prevent stale WGP dual-CU reads (open/tearing
+        character mouths and face geometry), gated default-on strictly to AMD
+        GPUs via `LARP_COHERENT_VIEWS` and wired into `SWITCHES`,
+        `shader_cache::BuildInputs`, and `warm-manifest-v1.bin`
+        (`crates/larp-shader/src/emit/{lower,mod,shader,amd_tests}.rs`,
+        `crates/larp-shader/src/lib.rs`,
+        `crates/larp-gpu/src/{host,shader_cache,pipeline/manifest}.rs`,
+        `docs/environment-variables.md`).
+      * `CaullenOmdahl` (PR #495 & PR #496): Track and format effective stream
+        pool budget and source (`title` / `auto` / `set`) in the F3
+        performance overlay while preserving `AUTO_LEAST` and `STREAMING_PAUSE`
+        loan/repay (`crates/larp-gpu/src/{pager,overlay/perf}.rs`), and add
+        opt-in streamed mip dimension cap `LARP_MAX_TEX_DIM` (off by default,
+        minimum 64 px, bypassing CPU-read, shifted cubemap, 3D, and single-mip
+        textures) (`crates/larp-gpu/src/mips.rs`,
+        `docs/environment-variables.md`).
+      * `larpcity/larp` hardening (`f91f97b` / #2154, `29ca96b` / #2161,
+        `f243a15` / #2251, `4869b47` / #2428, `5e6f497` / #2476): Guard
+        diagnostics `capture::probe` target shape before `CopyTextureRegion`
+        (`crates/larp-gpu/src/capture.rs`), retry `Cache::get_or_convert` with
+        a fresh `.tmp-*` name on `AlreadyExists` (`crates/larp-pipeline/src/cache.rs`),
+        refuse `State::rectangles` draws whose scratch size overflows `u64` or
+        `u32::MAX` (`crates/larp-gpu/src/draw.rs`), stop `xma::next_frame` on
+        the `0x7fff` end-of-packet sentinel (`crates/larp-formats/src/xma.rs`),
+        and validate `rel32` reach with `i32::try_from` in static-TLS patching
+        (`crates/larp-loader/src/tls.rs`).
+
+30. arthurvanl (PR #498) & larpcity/larp (`371c2af`, `bf4bcef`, `0e5d599`, `4c16968`, `c023d6e`)
+    - License: GPL-3.0-or-later
+    - Repositories:
+      * https://github.com/Androtim/MiniXS
+      * https://github.com/larpcity/larp
+    - Contributions (`v2.1.0-rc.2` native full-res F12 D3D12 backbuffer
+      screenshots, Proton RDNA 2 PCI detection, and upstream zero-cache
+      hardening):
+      * `arthurvanl` (PR #498, adapted with Navi 33 `0x73f0` exclusion): Detect
+        AMD RDNA 2 GPUs by PCI device ID (`0x73a0..=0x73ef | 0x73ff |
+        0x7420..=0x743f` via `is_amd_rdna2_adapter`) alongside the byte-offset
+        buffer views fallback so RDNA 2 defaults apply under vkd3d-proton
+        without misclassifying RDNA 3 Navi 33 (`0x73f0`)
+        (`crates/larp-gpu/src/host.rs`, `docs/environment-variables.md`).
+      * `larpcity/larp@371c2af` (#2248): Stop and join the quiet title watchdog
+        worker (`QuietTitleWatchdog`) before releasing the mapped image
+        (`apps/larp/src/run.rs`).
+      * `larpcity/larp@bf4bcef` (#2667): Exclude `LARP_TRACY_FINE` and
+        `LARP_TRACY_WAIT` (plus `LARP_SCREENSHOT_DIR`) from the warm manifest
+        identity so changing Tracy or screenshot settings reuses
+        `warm-manifest-v1.bin` (`crates/larp-gpu/src/pipeline/manifest.rs`).
+      * `larpcity/larp@0e5d599` (#2484): Sign-extend 48-bit truncated DRED page
+        fault addresses (`sign_extended_fault`) before matching allocations
+        (`crates/larp-gpu/src/host.rs`).
+      * `larpcity/larp@4c16968` (#2493): Leave empty title buffer SRVs/UAVs
+        null with `once_debug!` instead of logging a warning
+        (`crates/larp-gpu/src/descriptor/host.rs`).
+      * `larpcity/larp@c023d6e` (#3180): Validate PE section mapped ranges
+        against `SizeOfImage` with overflow checking
+        (`crates/larp-pe/src/image.rs`).
+
+31. larpcity/larp (`6e1c82a` / PR #3033, `c5afd02` / PR #3196, `43620b3` / PR #3212)
+    - License: GPL-3.0-or-later
+    - Repository: https://github.com/larpcity/larp
+    - Contributions (`v2.1.0-rc.4` zero-cache hardening ports):
+      * `larpcity/larp@6e1c82a` (PR #3033): Retain COM fence references
+        (`FenceRef`) across held queue waits/signals and deferred `Late::Signal`
+        entries (`crates/larp-gpu/src/{fence,host,queue}.rs`).
+      * `larpcity/larp@c5afd02` (PR #3196): Substitute null views via
+        `sampler_in_views` when a sampler record appears in a view descriptor
+        heap (`crates/larp-gpu/src/descriptor/host.rs`).
+      * `larpcity/larp@43620b3` (PR #3212): Isolate flight-claimed trigger
+        and `I/J/K/L` bindings from throttle and camera fallbacks while in the
+        pilot seat (`crates/larp-hle/src/modules/gameinput/mouse.rs`,
+        `docs/controls-and-input.md`).
+
+32. larpcity/larp (`038c34e` / PR #2811, `e33e369` / PR #3986, `4cca837` / PR #3864) & iceboerg00/larp-amd (`b53f699` / PR #727)
+    - License: GPL-3.0-or-later
+    - Repositories:
+      * https://github.com/larpcity/larp
+      * https://github.com/iceboerg00/larp-amd
+    - Contributions (`v2.1.1-rc.3` NVIDIA flicker fix, descriptor sweep perf,
+      atomic VRAM budget reservation, RDNA 4 FSR FG safety, aircraft controls &
+      cache-warmup fix):
+      * `larpcity/larp@038c34e` (PR #2811, `cafeoh` & `PoPoGH`): Add host zero
+        dword (`USER_ZERO` `0x10a`) to NVIDIA graphics user-data rows to fix
+        black and flickering objects in mesh-shader pipelines
+        (`crates/larp-shader/src/emit/{bitcode,buffer_tests,lower,lower/int_image,lower/perm,mod,shader}.rs`,
+        `crates/larp-shader/tests/page_boundaries/dispatch.rs`,
+        `crates/larp-gpu/src/{draw,host,pipeline/manifest,shader_cache}.rs`).
+      * `larpcity/larp@e33e369` (PR #3986, `Zeref`): Sweep descriptor stage
+        tables incrementally (`ceil(allocated/4)` pages/call) with batched
+        `Order::retire_batch` outside `Host::submitted` lock
+        (`crates/larp-gpu/src/{descriptor/stage,host}.rs`).
+      * `larpcity/larp@4cca837` (PR #3864, `Kadir Ates`): Classic PC aircraft
+        throttle on `W`/`S`, rudder on `A`/`D`, and `I/J/K/L` pitch/roll
+        alternates (`crates/larp-hle/src/{modules/gameinput/mouse,vehicle}.rs`,
+        `docs/{controls-and-input.md,controls.example.ini}`).
+      * `iceboerg00/larp-amd@b53f699` (PR #727, `TibixDev`): Atomically reserve
+        local VRAM placement budget via `fetch_update` in `cardmem::may_place`
+        (`crates/larp-gpu/src/cardmem.rs`).
+
+33. wizard369op/wizardslop (`48bbe9f`, `ca05808`) & SousaTrashBin/larp
+    - License: GPL-3.0-or-later
+    - Repositories:
+      * https://github.com/wizard369op/wizardslop
+      * https://github.com/SousaTrashBin/larp
+    - Contributions (`v2.1.1-rc.4` perf, zero-stutter & VRAM sprint):
+      * `wizard369op/wizardslop@48bbe9f` (`LARPSLOP 0.4.1`): Bounded non-blocking
+        in-world graphics PSO compilation (`LARP_PIPELINE_SKIP_MS`, default
+        1500 ms, capped at 32 in-flight pipelines, never in menu/loading or for
+        compute/lasting/cull/screen passes) (`crates/larp-gpu/src/pipeline/make.rs`).
+      * `wizard369op/wizardslop@ca05808` (`LARPSLOP 0.5.0`): Idempotent pipeline
+        cache save on all exit paths (`exit`, `TerminateProcess`, clean close)
+        (`crates/larp-gpu/src/pipeline.rs`, `crates/larp-hle/src/modules/kernel.rs`),
+        x86-64 MXCSR FTZ/DAZ denormal flushing on title threads via
+        `SetThreadContext` (`LARP_DENORMALS=keep` opt-out)
+        (`crates/larp-hle/src/modules/placement.rs`), `LARP_FOLD_SENDS`
+        pre-submission command-list folding into `ExecuteCommandLists`
+        (`crates/larp-gpu/src/foldsends.rs`, `crates/larp-gpu/src/host.rs`), and
+        worker-side mip texture pre-creation (`larp-mips-textures`, bounded queue)
+        (`crates/larp-gpu/src/texevents.rs`, `crates/larp-gpu/src/mips.rs`).
+
+34. iceboerg00/larp-amd (`e1a7de8`, `d4dbf22`, `4dad2cf` / PR #639, `be97eb5`) & MrEikka/jaxe
+    - License: GPL-3.0-or-later
+    - Repositories:
+      * https://github.com/iceboerg00/larp-amd
+      * https://github.com/MrEikka/jaxe
+    - Contributions (`v2.1.1-rc.4` Intel XeSS Frame Generation & AMD sparse sync):
+      * `MrEikka/jaxe` & `iceboerg00/larp-amd@{e1a7de8,d4dbf22,4dad2cf}` (`nomfpv`
+        / `larp-amd-fix`): Intel XeSS Frame Generation (`LARP_XESS_FG=2..4`,
+        `LARP_XESS_PATH`, XeSS SDK 3.0 proxy swap chain + XeLL latency reduction,
+        exact `COPY_SOURCE` HUD-less resource tagging, F9/F10 HUD status, and
+        `--fg-type xess` CLI integration) (`crates/larp-gpu/src/{xefg,dlssfg,host,lib,overlay/perf}.rs`,
+        `apps/larp/src/play.rs`).
+      * `iceboerg00/larp-amd@be97eb5` (issue #698): Wait graphics queue behind
+        submitted copy-queue work before mapping or unmapping sparse piece buffer
+        tiles (`LARP_TILES_AFTER_COPIES`, fixing RX 9070 XT tile-mapping race).
+
+35. gamingwithhomie/larp (`1243a7b` / PR #4434, `0c5a9eb` / PR #4179) & victory-7900xtx (`08706c7`)
+    - License: GPL-3.0-or-later
+    - Repository: https://github.com/gamingwithhomie/larp
+    - Contributions (`v2.1.1-rc.5` cold-compile dedup & typed-buffer validation):
+      * `gamingwithhomie/larp@1243a7b` (PR #4434, `Dr.Jumbled` / `aptenstudio`):
+        Avoid duplicate cold shader compiles across pipeline workers by tracking
+        active shader stage keys in `Queue::pop` / `Queue::pop_graphics`
+        (`crates/larp-gpu/src/pipeline/make.rs`).
+      * `gamingwithhomie/larp@0c5a9eb` (PR #4179, `setsumi-vrc`, ported from
+        `victory-7900xtx@08706c7` by `mattiolocoding`): Validate typed buffer
+        SRV and UAV formats against host D3D12 `CheckFeatureSupport`
+        (`crates/larp-gpu/src/descriptor/host.rs`).
+
+36. gamingwithhomie/larp (`aad75b9` / PR #3307, `be92649` / PR #3292, `0aef1d4` / PR #3828)
+    - License: GPL-3.0-or-later
+    - Repository: https://github.com/gamingwithhomie/larp
+    - Contributions (`v2.1.1-rc.6` HLE stability & O(1) XMA audio cursor):
+      * `gamingwithhomie/larp@aad75b9` (PR #3307, `Logan`): Guard null
+        `GWLP_USERDATA` and negative text length in `xgameui` dialog handling
+        (`crates/larp-hle/src/modules/xgameui.rs`).
+      * `gamingwithhomie/larp@be92649` (PR #3292, `Logan`): Drain the
+        DirectStorage decoded-result store queue and disable writes under lock
+        when store open or write fails (`crates/larp-hle/src/modules/dstorage/store.rs`).
+      * `gamingwithhomie/larp@0aef1d4` (PR #3828, `ZerefDragnee1l`): Track
+        within-packet XMA frame index via `PacketCursor` for O(1) sequential
+        reads (`crates/larp-formats/src/xma.rs`, `crates/larp-hle/src/modules/audio.rs`).
+
+37. larpalpatin/LarpCeption (`009337a`, `dc1fbbe`, `10aa4f2`) & gamingwithhomie/larp (PR #4014, #4178, #3986, #4477)
+    - License: GPL-3.0-or-later
+    - Repositories:
+      * https://github.com/larpalpatin/LarpCeption
+      * https://github.com/gamingwithhomie/larp
+    - Contributions (`exp/moonshot-v2` non-destructive VRAM, RT, streaming & CPU wins):
+      * `larpalpatin/LarpCeption@009337a` (Lowtide): Best-fit D3D12MA texture
+        heap packing (`LARP_TEXHEAP_FIT`, `ALLOCATION_FLAG_STRATEGY_MIN_MEMORY`)
+        in `crates/larp-gpu/d3d12ma/shim.cpp` and normal-priority `larp-reaper`
+        in `crates/larp-gpu/src/host.rs`.
+      * `larpalpatin/LarpCeption@dc1fbbe`: Device-local VRAM `Ready::counts`
+        (`u252`) in release builds (`crates/larp-gpu/src/rt.rs`) and AVX2
+        `larp_read_in_place_avx2` VEH-guarded memory copy (`crates/larp-gpu/src/safecopy.rs`).
+      * `gamingwithhomie/larp` PR #4014 (`vanya890`): Preserve all 4 DirectStorage
+        priority classes including real-time (`crates/larp-hle/src/modules/dstorage.rs`).
+      * `gamingwithhomie/larp` PR #4477 (`ExzoTikStyle`): Native `WaitOnAddress` /
+        `WakeByAddressAll` title fence-wait detour (`+0x4FB0AD0`, `LARP_OPT_FENCE_WAIT`)
+        replacing the title's busy-wait `Sleep(0)` spin (`crates/larp-gpu/src/fence.rs`,
+        `crates/larp-gpu/src/perf_flags.rs`, `crates/larp-game/src/hooks.rs`,
+        `apps/larp/src/hooks.rs`, `apps/larp/src/run.rs`).
+      * `gamingwithhomie/larp` PR #4178 (`ExzoTikStyle`): Published `Arc` span
+        snapshot, incremental `Span::{min_from, max_to}` bounds, `Picks::update`,
+        lock-free per-shadow `Shadow::whole_due`, and monotonic `heap_buffers`
+        frame gate (`crates/larp-gpu/src/draw.rs`, `crates/larp-gpu/src/shadow.rs`).
+
+Third-Party Code Included in Source Tree
+----------------------------------------
+
+- Direct3D 12 Memory Allocator (D3D12MA) by AMD (`crates/larp-gpu/d3d12ma/`):
+  MIT License (see header in `crates/larp-gpu/d3d12ma/D3D12MemAlloc.h`).
+
+- mimalloc (`mimalloc` crate / Microsoft mimalloc allocator):
+  MIT License.
