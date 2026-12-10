@@ -379,6 +379,11 @@ impl D3D12Renderer {
         Ok(())
     }
 
+    /// Apply VSync to the currently owned desktop swap chain.
+    pub fn set_vsync(&mut self, enabled: bool) {
+        if let Some(swap) = self.swap_chain.as_mut() { swap.vsync = enabled; }
+    }
+
     /// Record, submit, and present one real DirectX 12 frame on the attached swap chain.
     pub fn render_frame(&mut self, clear_rgba: [f32; 4]) -> Result<(), String> {
         let (frame_idx, rtv_slot, vsync) = {

@@ -4,3 +4,4 @@ build-deps/*.tar.gz filter=lfs diff=lfs merge=lfs -text
 build-deps/*.nupkg filter=lfs diff=lfs merge=lfs -text
 
 Cargo.lock -text
+config/game/*.ini -text

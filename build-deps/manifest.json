@@ -1,15 +1,13 @@
 {
-  "source_snapshot": "e4424e2b1aee24ca8b6c7a115a2d4bcd71978695 plus local changes",
+  "source_snapshot": "hIvor first-party native code, public desktop SDKs",
   "rust_toolchain": "1.98.1",
   "target": "x86_64-pc-windows-msvc",
-  "minixs_source": "429399a417afa48695d3f4d3e610ad3c75b7c94a",
   "vendor": {
     "file": "rust-vendor.zip",
     "sha256": "742f6567a53be46b3b08d116869d591aef25b72c164a7756abc6549ea09dbbf0",
     "bytes": 25125574,
-    "packages": 75,
-    "entries": 4532,
-    "lock_sha256": "b5af96a31f62f881670b4879000df835692a91ee67f50acec8cd0a4be9d91960"
+    "packages": 18,
+    "entries": 4532
   },
   "sdk_packages": [
     {

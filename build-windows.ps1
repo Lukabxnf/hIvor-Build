@@ -12,8 +12,6 @@ if ($LASTEXITCODE -ne 0) { throw "Game asset contract tests failed" }
 & $Python tools/test_graphics_contract.py
 if ($LASTEXITCODE -ne 0) { throw "Graphics menu contract tests failed" }
 $env:DXC = (Resolve-Path 'target/official-sdk/compiler/dxc.exe').Path
-$env:MINIXS_GIT_SHA = "429399a"
-$env:LARP_DXC_JOBS = "2"
 $env:CARGO_BUILD_JOBS = "4"
 $env:HC_SKIP_VCPKG_RESTORE = "1"
 
@@ -52,7 +50,6 @@ Get-ChildItem -LiteralPath "target/official-sdk/runtime" | Copy-Item -Destinatio
 New-Item -ItemType Directory -Path "$stage/licenses" -Force | Out-Null
 Get-ChildItem -LiteralPath "target/official-sdk/licenses" | Copy-Item -Destination "$stage/licenses" -Recurse -Force
 Copy-Item -LiteralPath 'LICENSE','THIRD_PARTY_NOTICES.txt','README.md' -Destination $stage -Force
-Copy-Item -LiteralPath 'reference/runtime/MiniXS/NOTICE' -Destination "$stage/licenses/MiniXS-NOTICE.txt" -Force
 $zip = "dist/Windows-x64.zip"
 Compress-Archive -Path "$stage/*" -DestinationPath $zip -Force
 $hash = (Get-FileHash -LiteralPath $zip -Algorithm SHA256).Hash.ToLowerInvariant()

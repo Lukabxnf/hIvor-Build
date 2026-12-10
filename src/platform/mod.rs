@@ -279,6 +279,9 @@ impl Default for HighResClock {
 pub struct WindowEvents {
     pub should_close: bool,
     pub resized: Option<(u32, u32)>,
+    pub graphics_menu_hotkey: bool,
+    pub performance_hotkey: bool,
+    pub graphics_menu_command: Option<u16>,
 }
 
 #[cfg(all(windows, target_arch = "x86_64"))]
@@ -288,12 +291,15 @@ mod win_window {
     use windows::Win32::Foundation::{HWND, LPARAM, LRESULT, RECT, WPARAM};
     use windows::Win32::Graphics::Gdi::HBRUSH;
     use windows::Win32::System::LibraryLoader::GetModuleHandleW;
-    use windows::Win32::UI::Input::KeyboardAndMouse::VK_ESCAPE;
+    use windows::Win32::UI::Input::KeyboardAndMouse::{VK_ESCAPE, VK_F3, VK_F10};
+    use crate::graphics::settings;
     use windows::Win32::UI::WindowsAndMessaging::{
-        AdjustWindowRectEx, CS_HREDRAW, CS_VREDRAW, CW_USEDEFAULT, CreateWindowExW,
+        AdjustWindowRectEx, AppendMenuW, CreateMenu, CreatePopupMenu,
+        SetMenu, DrawMenuBar, SetWindowTextW, CS_HREDRAW, CS_VREDRAW, CW_USEDEFAULT, CreateWindowExW,
         DefWindowProcW, DestroyWindow, DispatchMessageW, GetClientRect, IDC_ARROW, LoadCursorW,
         MSG, PM_REMOVE, PeekMessageW, PostQuitMessage, RegisterClassExW, SW_SHOW, ShowWindow,
-        TranslateMessage, WM_CLOSE, WM_DESTROY, WM_KEYDOWN, WM_QUIT, WM_SIZE, WNDCLASSEXW,
+        TranslateMessage, WM_CLOSE, WM_DESTROY, WM_KEYDOWN, WM_COMMAND, WM_QUIT, WM_SIZE,
+        HMENU, MF_POPUP, MF_STRING, SW_HIDE, WS_BORDER, WS_CHILD, WNDCLASSEXW,
         WS_EX_APPWINDOW, WS_OVERLAPPEDWINDOW,
     };
     use windows::core::PCWSTR;
@@ -301,6 +307,9 @@ mod win_window {
     thread_local! {
         static PENDING_RESIZE: RefCell<Option<(u32, u32)>> = const { RefCell::new(None) };
         static CLOSE_REQUESTED: RefCell<bool> = const { RefCell::new(false) };
+        static MENU_REQUEST: RefCell<bool> = const { RefCell::new(false) };
+        static PERF_REQUEST: RefCell<bool> = const { RefCell::new(false) };
+        static MENU_COMMAND: RefCell<Option<u16>> = const { RefCell::new(None) };
     }
 
     unsafe extern "system" fn wnd_proc(
@@ -319,11 +328,29 @@ mod win_window {
                 LRESULT(0)
             }
             WM_KEYDOWN => {
-                if wparam.0 as u16 == VK_ESCAPE.0 {
+                let key = wparam.0 as u16;
+                let repeated = ((lparam.0 >> 30) & 1) != 0;
+                if key == VK_F10.0 {
+                    if !repeated { MENU_REQUEST.with(|v| *v.borrow_mut() = true); }
+                    return LRESULT(0);
+                }
+                if key == VK_F3.0 {
+                    if !repeated { PERF_REQUEST.with(|v| *v.borrow_mut() = true); }
+                    return LRESULT(0);
+                }
+                if key == VK_ESCAPE.0 {
                     CLOSE_REQUESTED.with(|c| *c.borrow_mut() = true);
                     unsafe {
                         let _ = DestroyWindow(hwnd);
                     }
+                    return LRESULT(0);
+                }
+                unsafe { DefWindowProcW(hwnd, msg, wparam, lparam) }
+            }
+            WM_COMMAND => {
+                let id = (wparam.0 & 0xffff) as u16;
+                if (1001..=1023).contains(&id) {
+                    MENU_COMMAND.with(|v| *v.borrow_mut() = Some(id));
                     return LRESULT(0);
                 }
                 unsafe { DefWindowProcW(hwnd, msg, wparam, lparam) }
@@ -348,12 +375,18 @@ mod win_window {
         hwnd: HWND,
         width: u32,
         height: u32,
+        graphics_menu: Option<HMENU>,
+        graphics_menu_visible: bool,
+        perf_label: Option<HWND>,
     }
 
     impl NativeWindow {
         pub fn create(title: &str, width: u32, height: u32) -> Result<Self, String> {
             CLOSE_REQUESTED.with(|c| *c.borrow_mut() = false);
             PENDING_RESIZE.with(|r| *r.borrow_mut() = None);
+            MENU_REQUEST.with(|r| *r.borrow_mut() = false);
+            PERF_REQUEST.with(|r| *r.borrow_mut() = false);
+            MENU_COMMAND.with(|r| *r.borrow_mut() = None);
 
             let class_name: Vec<u16> = "GtaViNativeD3D12WindowClass\0".encode_utf16().collect();
             let title_wide: Vec<u16> = title.encode_utf16().chain(std::iter::once(0)).collect();
@@ -420,7 +453,84 @@ mod win_window {
                 hwnd,
                 width: actual_w,
                 height: actual_h,
+                graphics_menu: None,
+                graphics_menu_visible: false,
+                perf_label: None,
             })
+        }
+
+        /// Creates a native Win32 graphics menu owned by this hIvor window.
+        /// Press F10 to show or hide it; commands are returned via poll_events.
+        pub fn install_graphics_menu(&mut self) -> Result<(), String> {
+            let menu = unsafe { CreateMenu() }.map_err(|e| e.to_string())?;
+            let submenu = unsafe { CreatePopupMenu() }.map_err(|e| e.to_string())?;
+            let items = [
+                (settings::CMD_VSYNC, "VSync (aplicado no D3D12)"),
+                (settings::CMD_FPS_30, "Limite: 30 FPS"),
+                (settings::CMD_FPS_60, "Limite: 60 FPS"),
+                (settings::CMD_FPS_120, "Limite: 120 FPS"),
+                (settings::CMD_FPS_UNLIMITED, "Limite: sem limite"),
+                (settings::CMD_UPSCALER_NATIVE, "Upscaler: Nativo (preferencia)"),
+                (settings::CMD_UPSCALER_FSR, "Upscaler: FSR (preferencia)"),
+                (settings::CMD_UPSCALER_DLSS, "Upscaler: DLSS (preferencia)"),
+                (settings::CMD_TEXTURE_LOW, "Texturas: Baixo (preferencia)"),
+                (settings::CMD_TEXTURE_MEDIUM, "Texturas: Medio (preferencia)"),
+                (settings::CMD_TEXTURE_HIGH, "Texturas: Alto (preferencia)"),
+                (settings::CMD_TEXTURE_ULTRA, "Texturas: Ultra (preferencia)"),
+            ];
+            for (id, label) in items {
+                let wide: Vec<u16> = label.encode_utf16().chain(std::iter::once(0)).collect();
+                unsafe { AppendMenuW(submenu, MF_STRING, id as usize, PCWSTR(wide.as_ptr())) }
+                    .map_err(|e| e.to_string())?;
+            }
+            let text: Vec<u16> = "Graficos\0".encode_utf16().collect();
+            unsafe { AppendMenuW(menu, MF_POPUP, submenu.0 as usize, PCWSTR(text.as_ptr())) }
+                .map_err(|e| e.to_string())?;
+            self.graphics_menu = Some(menu);
+            Ok(())
+        }
+
+        pub fn toggle_graphics_menu(&mut self) -> Result<(), String> {
+            let shown = !self.graphics_menu_visible;
+            unsafe {
+                SetMenu(self.hwnd, if shown { self.graphics_menu } else { None })
+                    .map_err(|e| e.to_string())?;
+                DrawMenuBar(self.hwnd).map_err(|e| e.to_string())?;
+            }
+            self.graphics_menu_visible = shown;
+            Ok(())
+        }
+
+        /// F3 performance readout as a real native child HUD over the DX12 image.
+        pub fn set_performance_visible(&mut self, visible: bool) -> Result<(), String> {
+            if visible && self.perf_label.is_none() {
+                let class: Vec<u16> = "STATIC\0".encode_utf16().collect();
+                let text: Vec<u16> = "hIvor: desempenho\0".encode_utf16().collect();
+                let label = unsafe {
+                    CreateWindowExW(
+                        Default::default(),
+                        PCWSTR(class.as_ptr()),
+                        PCWSTR(text.as_ptr()),
+                        WS_CHILD | WS_BORDER,
+                        12, 12, 300, 24,
+                        Some(self.hwnd), None, None, None,
+                    )
+                }.map_err(|e| format!("HUD creation failed: {e}"))?;
+                self.perf_label = Some(label);
+            }
+            if let Some(label) = self.perf_label {
+                unsafe { ShowWindow(label, if visible { SW_SHOW } else { SW_HIDE }); }
+            }
+            Ok(())
+        }
+
+        pub fn update_performance_text(&self, text: &str) -> Result<(), String> {
+            if let Some(label) = self.perf_label {
+                let wide: Vec<u16> = text.encode_utf16().chain(std::iter::once(0)).collect();
+                unsafe { SetWindowTextW(label, PCWSTR(wide.as_ptr())) }
+                    .map_err(|e| e.to_string())?;
+            }
+            Ok(())
         }
 
         pub fn hwnd(&self) -> HWND {
@@ -454,6 +564,9 @@ mod win_window {
             WindowEvents {
                 should_close,
                 resized,
+                graphics_menu_hotkey: MENU_REQUEST.with(|v| v.replace(false)),
+                performance_hotkey: PERF_REQUEST.with(|v| v.replace(false)),
+                graphics_menu_command: MENU_COMMAND.with(|v| v.borrow_mut().take()),
             }
         }
     }

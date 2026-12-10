@@ -739,6 +739,11 @@ fn run_dx12_smoke_loop(config: &RuntimeConfig) -> Result<(), String> {
             config.width,
             config.height,
         )?;
+        window.install_graphics_menu()?;
+        let mut graphics_options = graphics::settings::GraphicsSettings::from_ini(
+            &std::fs::read_to_string(search_dir.join("options.ini")).unwrap_or_default()
+        );
+        graphics_options.vsync = config.vsync;
         let (w, h) = window.size();
         let mut renderer = graphics::D3D12Renderer::initialize(
             Some(window.hwnd()),
@@ -766,12 +771,20 @@ fn run_dx12_smoke_loop(config: &RuntimeConfig) -> Result<(), String> {
 
         let mut frames: u64 = 0;
         loop {
+            let frame_started = std::time::Instant::now();
             let events = window.poll_events();
-            if events.should_close {
-                break;
+            if events.should_close { break; }
+            if let Some((rw, rh)) = events.resized { renderer.resize(rw, rh)?; }
+            if events.graphics_menu_hotkey { window.toggle_graphics_menu()?; }
+            if events.performance_hotkey {
+                graphics_options.perf_visible = !graphics_options.perf_visible;
+                window.set_performance_visible(graphics_options.perf_visible)?;
             }
-            if let Some((rw, rh)) = events.resized {
-                renderer.resize(rw, rh)?;
+            if let Some(command) = events.graphics_menu_command {
+                if graphics_options.apply_menu_command(command) {
+                    renderer.set_vsync(graphics_options.vsync);
+                    println!("hIvor own graphics selection: {graphics_options:?}");
+                }
             }
 
             let snap = input.poll();
@@ -790,6 +803,15 @@ fn run_dx12_smoke_loop(config: &RuntimeConfig) -> Result<(), String> {
             let rgba = graphics::compute_clear_color(clock.elapsed_secs(), boost);
             renderer.render_frame(rgba)?;
             frames += 1;
+            if graphics_options.perf_visible && frames % 20 == 0 {
+                let avg_fps = frames as f64 / clock.elapsed_secs().max(0.001);
+                window.update_performance_text(&format!("hIvor | {avg_fps:.1} FPS | D3D12"))?;
+            }
+            if graphics_options.fps_limit != 0 {
+                let min = std::time::Duration::from_secs_f64(1.0 / f64::from(graphics_options.fps_limit));
+                let elapsed = frame_started.elapsed();
+                if elapsed < min { std::thread::sleep(min - elapsed); }
+            }
 
             if let Some(limit) = config.max_frames {
                 if frames >= limit {

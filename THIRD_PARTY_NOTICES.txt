@@ -34,10 +34,3 @@ express or implied. Official Microsoft redistributable DLLs (such as
 dstorage.dll, dstoragecore.dll, D3D12Core.dll, and GameInput.dll) remain
 subject to their respective Microsoft redistribution terms and are NOT bundled
 inside this source repository.
-6. MiniXS source integration (GPL-3.0-or-later)
-   Source: https://github.com/Androtim/MiniXS/tree/429399a417afa48695d3f4d3e610ad3c75b7c94a
-   Original license and attribution: reference/runtime/MiniXS/LICENSE and NOTICE.
-   The combined executable is GPL-3.0-or-later; distribution must include
-   corresponding source and applicable notices. The BCPack table excluded
-   from upstream's GPL grant has not been copied. BCPack requires authorized data.
-   D3D12MA is compiled from the existing official AMD SDK sources (MIT).

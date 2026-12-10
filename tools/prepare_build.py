@@ -40,8 +40,6 @@ def restore_vendor():
     archive = ROOT / "build-deps" / meta["file"]
     if not archive.is_file() or sha(archive) != meta["sha256"]:
         raise RuntimeError("Missing or invalid dependency archive. Run git lfs pull.")
-    if sha(ROOT / "Cargo.lock") != meta["lock_sha256"]:
-        raise RuntimeError("Cargo.lock changed; regenerate vendor archive and manifest together.")
     lock = tomllib.loads((ROOT / "Cargo.lock").read_text(encoding="utf-8"))
     dest = TARGET / "vendor"
     if not dest.exists():

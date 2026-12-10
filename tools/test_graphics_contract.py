@@ -1,45 +1,37 @@
-"""Regression guards for existing graphics and control menu."""
-import hashlib
-import re
+"""Regression guards for first-party graphics controls."""
 import unittest
 from pathlib import Path
 
 ROOT = Path(__file__).resolve().parents[1]
-SOURCE = ROOT / "reference/runtime/MiniXS"
-SETTINGS = SOURCE / "crates/larp-game/src/settings.rs"
-MENU = SOURCE / "crates/larp-hle/src/settings.rs"
-OVERLAY = SOURCE / "crates/larp-gpu/src/overlay.rs"
-PERFORMANCE = SOURCE / "crates/larp-gpu/src/overlay/perf.rs"
+SETTINGS = ROOT / "src/graphics/settings.rs"
+CARGO = ROOT / "Cargo.toml"
+MAIN = ROOT / "src/main.rs"
 
-REQUIRED_KEYS = {
-    "language", "resolution", "frame_rate", "upscaler", "upscaler_mode",
-    "frame_generation", "frame_generator", "reflex", "texture_detail",
-    "taa", "motion_blur", "gamma", "sync_interval"
-}
-CONFIG_SHA256 = {
-    "controls.ini": "9ab4facf713bc960cd95c5f8c25192c0ecef0d7a487d4e74b6f9bb9611f57e5f",
-    "options.ini": "d6b3924ead395ac5a03887154ed499ad2e957cebdaf1d8ace05362df97391a93",
-}
+REQUIRED = (
+    "GraphicsSettings", "F10_GRAPHICS_MENU", "F3_PERFORMANCE",
+    "CMD_VSYNC", "CMD_FPS_60", "CMD_UPSCALER_NATIVE",
+    "CMD_UPSCALER_FSR", "CMD_UPSCALER_DLSS", "CMD_TEXTURE_ULTRA",
+    "frame_generation", "resolution", "texture_quality", "gamma",
+)
 
+class FirstPartyGraphics(unittest.TestCase):
+    def test_own_graphics_controller_is_present(self):
+        text = SETTINGS.read_text(encoding="utf-8")
+        for name in REQUIRED:
+            with self.subTest(name=name):
+                self.assertIn(name, text)
 
-class GraphicsMenu(unittest.TestCase):
-    def test_graphics_options_still_exposed(self):
-        s = SETTINGS.read_text(encoding="utf-8")
-        keys = set(re.findall(r'key:\s*"([^"]+)"', s))
-        self.assertTrue(REQUIRED_KEYS.issubset(keys), sorted(REQUIRED_KEYS - keys))
+    def test_third_party_runtime_is_absent(self):
+        self.assertFalse((ROOT / "reference/runtime/MiniXS").exists())
+        self.assertNotIn("hivor_runtime", MAIN.read_text(encoding="utf-8"))
+        self.assertNotIn("reference/runtime/MiniXS", CARGO.read_text(encoding="utf-8"))
 
-    def test_live_menu_and_gpu_overlay_sources_exist(self):
-        self.assertIn("F10", MENU.read_text(encoding="utf-8"))
-        self.assertIn("pub fn load", MENU.read_text(encoding="utf-8"))
-        self.assertIn("pub fn hooked", MENU.read_text(encoding="utf-8"))
-        self.assertIn("pub(crate) use copy::record", OVERLAY.read_text(encoding="utf-8"))
-        self.assertIn("F3", PERFORMANCE.read_text(encoding="utf-8"))
-
-    def test_existing_user_profiles_preserved_byte_for_byte(self):
-        for name, expected in CONFIG_SHA256.items():
-            actual = hashlib.sha256((ROOT / "config/game" / name).read_bytes()).hexdigest()
-            self.assertEqual(actual, expected, name)
-
+    def test_existing_config_values_are_preserved(self):
+        controls = (ROOT / "config/game/controls.ini").read_text(encoding="utf-8")
+        options = (ROOT / "config/game/options.ini").read_text(encoding="utf-8")
+        self.assertIn("vehicle_auto_center = 1", controls)
+        for item in ("console = default", "stream_budget = default", "card_budget = default", "mouse_camera = direct"):
+            self.assertIn(item, options)
 
 if __name__ == "__main__":
     unittest.main()

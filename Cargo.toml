@@ -1,6 +1,6 @@
 [package]
 name = "gta-vi-native"
-version = "0.2.0"
+version = "0.3.0"
 edition = "2024"
 publish = false
 license = "GPL-3.0-or-later"
@@ -15,10 +15,6 @@ name = "hIvor"
 path = "src/main.rs"
 
 [dependencies]
-
-[target.'cfg(all(windows, target_arch = "x86_64"))'.dependencies.hivor-runtime]
-package = "larp"
-path = "reference/runtime/MiniXS/apps/larp"
 
 [target.'cfg(all(windows, target_arch = "x86_64"))'.dependencies]
 windows = { version = "0.62.2", features = [

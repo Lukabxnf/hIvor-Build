@@ -2,6 +2,8 @@
 //! descriptor heap free-list allocator, triple-buffered frame synchronization ring,
 //! and Windows x64 D3D12 renderer.
 
+pub mod settings;
+
 #[cfg(all(windows, target_arch = "x86_64"))]
 pub mod d3d12_win;
 

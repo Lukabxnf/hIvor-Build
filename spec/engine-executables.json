@@ -1,0 +1,30 @@
+{
+  "schema": 1,
+  "origin": "Static read-only PE32+ analysis of two executable candidates",
+  "original": {
+    "name": "game_scarlett_master.exe",
+    "sha256": "e95020b2fa4a721db3df59fdecf75621730ac559d8835252f6c3b658d5a08993",
+    "size": 120181760,
+    "machine": "0x8664",
+    "entry_rva": 90840776,
+    "sections": 10,
+    "import_dlls": 68,
+    "import_symbols": 587
+  },
+  "candidate": {
+    "name": "GTA6_Native.exe",
+    "sha256": "39001d31c5acf5a7138aba0609c449bf40baf107e704d36df5f4b538e33920b1",
+    "size": 120217600,
+    "machine": "0x8664",
+    "entry_rva": 184995840,
+    "sections": 13,
+    "import_dlls": 69,
+    "import_symbols": 588,
+    "extra_sections": [
+      ".ntext",
+      ".ndata",
+      ".rsrc"
+    ],
+    "verified_official": false
+  }
+}
