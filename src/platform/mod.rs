@@ -434,7 +434,7 @@ mod win_window {
             };
 
             if unsafe { RegisterClassExW(&wc) } == 0 && unsafe { GetLastError() } != ERROR_CLASS_ALREADY_EXISTS {
-                return Err(format!("RegisterClassExW failed: {}", windows::core::Error::from_win32()));
+                return Err(format!("RegisterClassExW failed: {}", windows::core::Error::from_thread()));
             }
 
             let mut rect = RECT {

@@ -4,18 +4,13 @@
     ".rpf": 22,
     ".ttpf": 57
   },
-  "description": "Local original install input contract, no copyrighted file bytes",
+  "description": "Original executable identity and observed local archive fingerprints; excludes port DLLs; no game file bytes",
   "engine_sha256": "e95020b2fa4a721db3df59fdecf75621730ac559d8835252f6c3b658d5a08993",
   "files": [
     {
       "path": "game_scarlett_master.exe",
       "sha256": "e95020b2fa4a721db3df59fdecf75621730ac559d8835252f6c3b658d5a08993",
       "size": 120181760
-    },
-    {
-      "path": "bink2w64.dll",
-      "sha256": "2a62430108387a1f995d0d805318fbce61110962c3053f4c6937895de35e7e3f",
-      "size": 259072
     },
     {
       "magic": "9FPR",

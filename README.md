@@ -83,6 +83,14 @@ Extraia o pacote validado na pasta escolhida, como `C:\Games\GTA VI`, preservand
 
 `self-test` valida componentes desktop. DirectStorage/HTTP ausentes ou resultados incorretos falham o teste. Sem endpoint de áudio, a verificação física é marcada **SKIP**; inicialização de XAudio2 ou polling de controles não são comprovação de som audível ou entrada física. `probe-load`/`--dry-run` não executam o motor. `dx12-smoke` permanece um teste explícito de apresentação, não um jogo nem modo padrão.
 
+O inventário independente exige o executável original e os 79 arquivos RPF/TTPF registrados; a DLL Bink modificada não é uma entrada válida. O original pode ficar fora da pasta dos recursos:
+
+```powershell
+python.exe tools/game_install.py verify "C:\Games\GTA VI" --original "C:\Games\game_scarlett_master.exe"
+```
+
+Essa verificação compara tamanho, cabeçalho e hashes amostrais dos arquivos de recursos, além do SHA-256 completo do original. Não decodifica os recursos nem demonstra compatibilidade do motor. Um `--original` inválido falha sem escolher outro executável silenciosamente.
+
 O script executa o self-test com um monitor Windows que registra exceção, parâmetros de fast-fail, módulo e pilha no terminal. Mantém o resultado real do processo e o timeout, sem criar dumps. As DLLs DirectStorage precisam ficar junto do executável, conforme o mecanismo de localização do loader oficial.
 
 `--version` informa a versão do hIvor. `--check-startup` verifica o hash original e os contratos de inicialização e retorna erro enquanto contratos obrigatórios estiverem ausentes. Dois cliques executam a verificação de integração e mostram um único erro legível quando faltam dependências/contratos. Modos CLI não abrem diálogos modais de erro.
