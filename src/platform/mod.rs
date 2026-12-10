@@ -552,7 +552,8 @@ mod win_window {
                 self.perf_label = Some(label);
             }
             if let Some(label) = self.perf_label {
-                unsafe { ShowWindow(label, if visible { SW_SHOW } else { SW_HIDE }); }
+                // ShowWindow returns the previous visibility, not a success code.
+                unsafe { let _ = ShowWindow(label, if visible { SW_SHOW } else { SW_HIDE }); }
             }
             Ok(())
         }
