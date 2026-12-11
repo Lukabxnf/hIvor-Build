@@ -92,6 +92,12 @@ pub fn launch_original_process(executable: &Path, game_dir: &Path, report: &Load
         return Err(format!("Refusing a modified executable: SHA-256 {} does not match the original", pe.sha256));
     }
     validate_native_process_readiness(&pe, report)?;
+    if report.audit.contracts.iter().any(|entry| entry.dll.eq_ignore_ascii_case("GameInput.dll")) {
+        let parent = executable.parent().ok_or("Original executable has no parent directory")?;
+        if parent.join("GameInput.dll").exists() {
+            return Err("A local GameInput.dll would shadow the verified Windows v0 runtime; use the installed Microsoft GameInput provider".into());
+        }
+    }
     drop(bytes);
 
     let mut command = native_command(&executable, &game_dir);

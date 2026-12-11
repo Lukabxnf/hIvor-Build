@@ -7,7 +7,7 @@ import unittest
 import zipfile
 
 from inspect_pe import inspect_bytes
-from verify_package import dependency_names, needed_crt, package_binaries, verify_archive, verify_checksums, write_checksums
+from verify_package import dependency_names, needed_crt, package_binaries, verify_archive, verify_checksums, write_checksums, verify_http_bridge
 
 
 def pe_fixture(*, delayed=False, dll_name="kernel32.dll", forwarder=None):
@@ -159,6 +159,21 @@ class PackageTests(unittest.TestCase):
                 pass
             with self.assertRaisesRegex(ValueError, "exactly the staged files"):
                 verify_archive(archive_path, stage)
+
+    def test_gdk_http_bridge_requires_exact_entry_free_forwarders(self):
+        meta = {"entry_rva": 0, "imports": [], "delay_imports": [],
+                "named_exports": [{"name": "HCInitialize", "forwarder": "libHttpClient.HCInitialize"}]}
+        verify_http_bridge(meta, {"HCInitialize"})
+        for change in [
+            {"entry_rva": 1},
+            {"imports": [{"dll": "kernel32.dll"}]},
+            {"delay_imports": [{"dll": "kernel32.dll"}]},
+            {"named_exports": [{"name": "HCInitialize", "rva": 4096}]},
+            {"named_exports": [{"name": "HCInitialize", "forwarder": "wrong.HCInitialize"}]},
+            {"named_exports": []},
+        ]:
+            with self.assertRaisesRegex(ValueError, "GDK HTTP bridge"):
+                verify_http_bridge(dict(meta, **change), {"HCInitialize"})
 
     def test_previous_port_delay_import_rejected(self):
         with tempfile.TemporaryDirectory() as temporary:

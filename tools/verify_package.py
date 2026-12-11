@@ -28,7 +28,7 @@ OFFICIAL_DLL_HASHES = {
     "amd_fidelityfx_upscaler_dx12.dll": "aad4fccccb29084a655f9a4f9f613bd22c8c03fb4a0f8840148cc6543b4ccace",
 }
 CRT_NAME = re.compile(r"^(?:vcruntime140(?:_\d+)?|msvcp140(?:_\d+|_atomic_wait|_codecvt_ids)?|concrt140)\.dll$", re.I)
-PROJECT_BINARIES = {"hivorbuild.exe", "libHttpClient.dll", *OFFICIAL_DLL_HASHES}
+PROJECT_BINARIES = {"hivorbuild.exe", "libHttpClient.dll", "libHttpClient.GDK.dll", *OFFICIAL_DLL_HASHES}
 
 
 def sha256(path):
@@ -201,6 +201,7 @@ def verify_package(stage, root):
                      for symbol in module["symbols"] if "name" in symbol}
     if not required_http or not required_http <= http_exports:
         raise ValueError("Missing required HTTP exports: " + ", ".join(sorted(required_http - http_exports)))
+    verify_http_bridge(binaries["libhttpclient.gdk.dll"][1], required_http)
     def_path = root / "reference/sdk/libHttpClient/Build/libHttpClient.Win32/libHttpClient.Win32.def"
     official_exports = {line.strip().split()[0] for line in def_path.read_text(encoding="utf-8-sig").splitlines()
                         if line.strip() and line.strip() != "EXPORTS" and not line.lstrip().startswith(";")}
@@ -218,11 +219,28 @@ def verify_package(stage, root):
     print("Symbol coverage and component tests do not verify the original console ABI or gameplay.")
 
 
+def verify_http_bridge(meta, required_names):
+    expected = {name: "libHttpClient." + name for name in required_names}
+    actual = {row["name"]: row.get("forwarder") for row in meta["named_exports"]}
+    if actual != expected or meta["imports"] or meta.get("delay_imports") or meta["entry_rva"]:
+        raise ValueError("GDK HTTP bridge must be an entry-free PE forwarding exactly the public imports")
+
+
 def http_smoke(dll_path):
-    """Use signatures and the 56-byte x64 XAsyncBlock from pinned official headers."""
+    """Exercise the real provider through the independently built GDK-name module."""
     if os.name != "nt" or ctypes.sizeof(ctypes.c_void_p) != 8:
         raise RuntimeError("HTTP integration test requires Windows x64 Python")
     dll = ctypes.WinDLL(str(dll_path.resolve()), winmode=0x100 | 0x800)
+    bridge_path = dll_path.resolve().with_name("libHttpClient.GDK.dll")
+    bridge = ctypes.WinDLL(str(bridge_path), winmode=0x100 | 0x800)
+    meta = inspect(bridge_path)
+    names = {row["name"] for row in meta["named_exports"]}
+    verify_http_bridge(meta, names)
+    for name in names:
+        target = ctypes.cast(getattr(dll, name), ctypes.c_void_p).value
+        forwarded = ctypes.cast(getattr(bridge, name), ctypes.c_void_p).value
+        if not target or target != forwarded:
+            raise ValueError(f"GDK HTTP export {name} does not resolve to its actual provider")
     pointer = ctypes.c_void_p
     hr_type = ctypes.c_int32
 
@@ -234,7 +252,7 @@ def http_smoke(dll_path):
         raise RuntimeError("XAsyncBlock does not match the official x64 layout")
 
     def bind(name, arguments, result=hr_type):
-        function = getattr(dll, name)
+        function = getattr(bridge if name in names else dll, name)
         function.argtypes, function.restype = arguments, result
         return function
 
@@ -332,7 +350,7 @@ def http_smoke(dll_path):
             wait(block)
             server.shutdown()
             thread.join(timeout=5)
-    print("Official libHttpClient integration passed: WinHTTP, XAsync completion, request/response gzip, handle release and async cleanup.")
+    print("GDK-name HTTP bridge and actual MIT provider passed: WinHTTP, XAsync completion, request/response gzip, handle release and async cleanup.")
 
 
 def main():

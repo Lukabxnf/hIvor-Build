@@ -73,7 +73,7 @@ pub fn classify_import(dll: &str, symbol: &ImportSymbol) -> ContractStatus {
         "d3d12_xs.dll" => pending("graphics", "Requires authorized Scarlett D3D12 device/vtable, VM and root-signature contracts; a desktop export with the same name is insufficient"),
         "xmem.dll" => pending("memory", "Requires authorized XALLOC_ATTRIBUTES, parameter order, physical-page, hook and ownership contracts"),
         "xcrdapi.dll" => pending("streaming", "Requires authorized IDStorageFactoryX/queue IIDs, vtables, request layouts and proprietary codec contracts"),
-        "libhttpclient.gdk.dll" => pending("http", "Official desktop libHttpClient is compiled and tested separately; compatibility with the imported GDK version has not been established"),
+        "libhttpclient.gdk.dll" => pending("http", "Independent libHttpClient.GDK.dll forwards public C exports to the MIT desktop provider; the original engine's GDK XAsync/queue ownership and tracing ABI still require integration validation"),
         "bink2scarlett.dll" => ContractStatus::UnimplementedXboxAbi {
             subsystem: "video", reason: "Requires licensed Bink SDK and authorized Scarlett-to-PC interface/format compatibility; bink2w64.dll is not an automatic replacement",
         },
@@ -81,7 +81,13 @@ pub fn classify_import(dll: &str, symbol: &ImportSymbol) -> ContractStatus {
         "xboxbvhbuilder.dll" => pending("raytracing", "Requires authorized C++ MSVC class ABI and acceleration-structure conversion contracts; DXR size estimates are not a replacement"),
         "amd_fidelityfx_loader_xbox.dll" => pending("fidelityfx", "Requires authorized Xbox descriptors/providers and engine color/depth/motion-vector integration; desktop provider availability does not establish Xbox equivalence"),
         "acphal.dll" | "xapu.dll" | "chad.dll" => pending("audio", "Requires authorized DSP command formats, codec behavior, context layouts and synchronization contracts; XAudio2 is a desktop backend only"),
-        "gameinput.dll" if matches!(symbol, ImportSymbol::Ordinal { .. }) => pending("input", "GameInput ordinal ABI/version must be established from the authorized SDK; the public desktop factory alone does not verify a console ordinal"),
+        // Microsoft public GDK PC 2410.5.1966, GameKit/Lib/amd64/GameInput.lib:
+        // COFF import object GameInputCreate, IMPORT_ORDINAL, ordinal 1.
+        // GDK headers expose the legacy v0 interface on Windows and Xbox.
+        // The Windows loader must additionally check that #1 aliases the named
+        // GameInputCreate export; never resolve an arbitrary ordinal by number.
+        "gameinput.dll" if matches!(symbol, ImportSymbol::Ordinal { ordinal: 1, .. }) => ContractStatus::NativeSystem,
+        "gameinput.dll" if matches!(symbol, ImportSymbol::Ordinal { .. }) => pending("input", "Only the public GameInputCreate v0 import ordinal 1 has a registered ABI; other ordinals are unverified"),
         "mfplat.dll" | "mfreadwrite.dll" => {
             if matches!(symbol, ImportSymbol::Named { name, .. }
                 if super::media_foundation::is_desktop_import(&dll_lower, name)) {
@@ -230,6 +236,18 @@ mod tests {
             bink,
             ContractStatus::UnimplementedXboxAbi { .. }
         ));
+    }
+
+    #[test]
+    fn gameinput_only_the_official_v0_factory_ordinal_is_native() {
+        assert_eq!(classify_import("GameInput.DLL", &ImportSymbol::Ordinal {
+            ordinal: 1, iat_rva: 0,
+        }), ContractStatus::NativeSystem);
+        for ordinal in [0, 2, 3, u16::MAX] {
+            assert!(matches!(classify_import("GameInput.dll", &ImportSymbol::Ordinal {
+                ordinal, iat_rva: 0,
+            }), ContractStatus::ProvisionalXboxBridge { .. }));
+        }
     }
 
     #[test]

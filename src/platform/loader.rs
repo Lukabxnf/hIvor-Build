@@ -388,7 +388,17 @@ mod win64 {
                                 &mut module_cache,
                                 &mut loaded_modules,
                             );
-                            match hmod.and_then(|h| resolve_proc(h, sym)) {
+                            match hmod.and_then(|h| {
+                                if dll_lower == "gameinput.dll" &&
+                                    matches!(sym, ImportSymbol::Ordinal { ordinal: 1, .. })
+                                {
+                                    // The official import library names this ordinal
+                                    // GameInputCreate; verify the installed provider.
+                                    crate::input::resolve_gameinput_v0_ordinal(h)
+                                } else {
+                                    resolve_proc(h, sym)
+                                }
+                            }) {
                                 Some(addr) => {
                                     resolved_native += 1;
                                     addr

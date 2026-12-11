@@ -106,7 +106,7 @@ try {
         $rustArguments = @('-D', 'warnings', '-C', 'target-cpu=x86-64')
         $rustArguments += @($libraryDirectories | ForEach-Object { "-Lnative=$_" })
         $env:CARGO_ENCODED_RUSTFLAGS = $rustArguments -join [char]0x1f
-        $clangCmakeArguments = @('-G', 'Ninja', '-DCMAKE_BUILD_TYPE=Release',
+        $clangCmakeArguments = @('-G', 'Ninja', '-DCMAKE_BUILD_TYPE=Release', '-DCMAKE_TRY_COMPILE_CONFIGURATION=Release',
             "-DCMAKE_MAKE_PROGRAM:FILEPATH=$($llvmTools['ninja'].Replace('\', '/'))",
             "-DCMAKE_C_COMPILER:FILEPATH=$($llvmTools['clang-cl'].Replace('\', '/'))",
             "-DCMAKE_CXX_COMPILER:FILEPATH=$($llvmTools['clang-cl'].Replace('\', '/'))",
@@ -149,6 +149,19 @@ try {
     $httpDll = Join-Path $hcBuild 'Release/libHttpClient.dll'
     if (!(Test-Path -LiteralPath $httpDll -PathType Leaf)) { throw 'Release/libHttpClient.dll was not produced.' }
 
+    Write-Host 'Building the independent GDK-name HTTP export bridge.'
+    $httpBridgeSource = Join-Path $PSScriptRoot 'native/gdk_http_bridge'
+    $httpBridgeBuild = Join-Path $target 'gdk-http-bridge'
+    $httpBridgeGeneratorArguments = @('-G', 'Visual Studio 17 2022', '-A', 'x64')
+    if ($Toolchain -eq 'ClangCL') {
+        $httpBridgeOutput = (Join-Path $httpBridgeBuild 'Release').Replace('\', '/')
+        $httpBridgeGeneratorArguments = $clangCmakeArguments + @("-DCMAKE_RUNTIME_OUTPUT_DIRECTORY_RELEASE:PATH=$httpBridgeOutput")
+    }
+    Invoke-Native cmake (@('-S', $httpBridgeSource, '-B', $httpBridgeBuild) + $httpBridgeGeneratorArguments)
+    Invoke-Native cmake @('--build', $httpBridgeBuild, '--config', 'Release', '--target', 'hivor_http_gdk')
+    $httpBridgeDll = Join-Path $httpBridgeBuild 'Release/libHttpClient.GDK.dll'
+    if (!(Test-Path -LiteralPath $httpBridgeDll -PathType Leaf)) { throw 'GDK-name HTTP bridge was not produced.' }
+
     Write-Host 'Testing and building Rust plus native C++ SDK integration in Windows x64 Release.'
     Invoke-Native cargo @('+1.98.1', 'test', '--locked', '--offline', '--release', '--all-targets', '--target', 'x86_64-pc-windows-msvc', '--target-dir', $target)
     Invoke-Native cargo @('+1.98.1', 'build', '--locked', '--offline', '--release', '--target', 'x86_64-pc-windows-msvc', '--target-dir', $target)
@@ -165,6 +178,7 @@ try {
     New-Item -ItemType Directory -Path (Join-Path $stage 'D3D12') -Force | Out-Null
     Copy-Item -LiteralPath (Join-Path $release 'hivorbuild.exe') -Destination $stage
     Copy-Item -LiteralPath $httpDll -Destination (Join-Path $stage 'libHttpClient.dll')
+    Copy-Item -LiteralPath $httpBridgeDll -Destination (Join-Path $stage 'libHttpClient.GDK.dll')
     Copy-Item -LiteralPath (Join-Path $dependencies.Agility 'build/native/bin/x64/D3D12Core.dll') -Destination (Join-Path $stage 'D3D12')
     foreach ($name in @('dstorage.dll', 'dstoragecore.dll')) {
         Copy-Item -LiteralPath (Join-Path $dependencies.DirectStorage "native/bin/x64/$name") -Destination $stage

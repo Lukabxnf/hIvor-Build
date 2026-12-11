@@ -119,3 +119,24 @@ Não há porcentagem de conclusão nem alegação de port jogável. Esses requis
 - [Formato PE/COFF](https://learn.microsoft.com/windows/win32/debug/pe-format)
 
 Licenças e commits upstream: `THIRD_PARTY_NOTICES.txt`. As extensões locais de retenção de heaps em D3D12MemoryAllocator foram preservadas e identificadas como modificações do projeto. O código próprio mantém a licença existente em `LICENSE`.
+
+
+### Public GDK contracts: local development
+
+The public Microsoft GDK PC 2410.5.1966 package identifies the v0
+GameInputCreate import as ordinal 1 in its GameInput.lib. HivorBuild
+also requires the installed Windows ordinal to match the named factory.
+Microsoft documents the legacy GameInput API and its version compatibility.
+
+The independent libHttpClient.GDK.dll is an entry-free PE forwarder for
+the 38 required names shared by the MIT libHttpClient Win32 and GDK
+export definitions. The actual calls, handles and async work are owned by
+the pinned, compiled libHttpClient.dll. It is not Microsoft's signed
+GDK redistributable. The local GDK-header contract probe uses the SDK's
+public declarations and provider-owned queues; it does not establish
+compatibility with a foreign engine-owned XAsync block or private console
+trace ABI. The original-engine execution gate therefore remains in place.
+
+The SDK is a local compiler input, obtained from the official NuGet package
+Microsoft.GDK.PC (2410.5.1966) under its terms. No GDK SDK binaries or
+proprietary game files are added to this repository or release.

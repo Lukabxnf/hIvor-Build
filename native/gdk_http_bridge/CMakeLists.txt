@@ -1,0 +1,8 @@
+cmake_minimum_required(VERSION 3.14)
+project(HivorGdkHttpBridge LANGUAGES C)
+if(NOT WIN32 OR NOT CMAKE_SIZEOF_VOID_P EQUAL 8)
+    message(FATAL_ERROR "The HTTP bridge requires Windows x64")
+endif()
+add_library(hivor_http_gdk SHARED forwarder.c exports.def)
+set_target_properties(hivor_http_gdk PROPERTIES OUTPUT_NAME "libHttpClient.GDK" PREFIX "")
+target_link_options(hivor_http_gdk PRIVATE /NOENTRY /NODEFAULTLIB)

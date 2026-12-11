@@ -239,8 +239,21 @@ impl InputSystem {
 
 impl Drop for InputSystem { fn drop(&mut self) { self.stop_rumble(); } }
 
-/// Probe only the documented named desktop factory. An ordinal alone does not
-/// establish API version or function signature; unavailable names are not invoked.
+/// Resolve the v0 import using the official GDK PC import-library contract.
+/// The address must be both the named GameInputCreate and ordinal 1 on this
+/// particular Windows installation. A different export table is not compatible.
+#[cfg(all(windows, target_arch = "x86_64"))]
+pub(crate) fn resolve_gameinput_v0_ordinal(module: windows::Win32::Foundation::HMODULE) -> Option<usize> {
+    use windows::Win32::System::LibraryLoader::GetProcAddress;
+    use windows::core::PCSTR;
+    let named = unsafe { GetProcAddress(module, PCSTR(c"GameInputCreate".as_ptr().cast())) }? as usize;
+    let ordinal = unsafe { GetProcAddress(module, PCSTR(1usize as *const u8)) }? as usize;
+    (named == ordinal).then_some(ordinal)
+}
+
+/// Probe the documented factory, preferring the verified legacy ordinal used by
+/// the GDK import library. A named-only desktop provider remains usable by our
+/// own input subsystem, but cannot resolve the engine's ordinal import.
 fn probe_gameinput_runtime() -> (bool, bool, Option<u32>) {
     #[cfg(all(windows, target_arch = "x86_64"))]
     {
@@ -266,7 +279,10 @@ fn probe_gameinput_runtime() -> (bool, bool, Option<u32>) {
             return (false, false, None);
         };
 
-        let proc = unsafe { GetProcAddress(hmod, PCSTR(c"GameInputCreate".as_ptr().cast())) };
+        let proc = resolve_gameinput_v0_ordinal(hmod).or_else(|| {
+            unsafe { GetProcAddress(hmod, PCSTR(c"GameInputCreate".as_ptr().cast())) }
+                .map(|function| function as usize)
+        });
         let result = match proc {
             Some(func) => {
                 let create_fn: GameInputCreateFn = unsafe { std::mem::transmute(func) };
