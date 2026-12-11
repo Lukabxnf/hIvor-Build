@@ -40,7 +40,7 @@ fn run() -> (Result<(), String>, bool) {
         let result = platform::discover_original_engine_exe(&config, &dir)
             .ok_or_else(|| format!("Original engine not found in {}", dir.display()))
             .and_then(|exe| {
-                let (pe, _) = platform::pe::PeImage::from_file(&exe)?;
+                let (pe, _) = platform::pe::PeImage::from_file(&exe).map_err(|e| e.to_string())?;
                 if !pe.matches_original_scarlett_hash() {
                     return Err(format!("Original engine SHA-256 mismatch: {}", exe.display()));
                 }
