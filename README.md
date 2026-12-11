@@ -140,3 +140,14 @@ trace ABI. The original-engine execution gate therefore remains in place.
 The SDK is a local compiler input, obtained from the official NuGet package
 Microsoft.GDK.PC (2410.5.1966) under its terms. No GDK SDK binaries or
 proprietary game files are added to this repository or release.
+
+
+### Native XMem allocation-hook validation (development-only)
+
+native/xmem_bridge contains four independent x64 entry points for the
+public allocation pair and the executable's exported two-slot allocation
+hooks. Its two source-built Windows EXEs test real LoadLibrary/GetProcAddress,
+callback arguments, zero-fill, alignment, and corresponding frees. The
+module intentionally does not ship with the game: physical page mapping,
+GPU-visible allocations and the remaining imported functions must be
+implemented and validated before the engine can load it.

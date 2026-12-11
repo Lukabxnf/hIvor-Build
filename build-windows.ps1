@@ -162,6 +162,25 @@ try {
     $httpBridgeDll = Join-Path $httpBridgeBuild 'Release/libHttpClient.GDK.dll'
     if (!(Test-Path -LiteralPath $httpBridgeDll -PathType Leaf)) { throw 'GDK-name HTTP bridge was not produced.' }
 
+    # XMem allocation adapter is not distributable as an engine replacement yet:
+    # only 4/12 entry points are implemented and the Xbox physical/graphics
+    # memory contract remains unverified. Keep it out of the game's stage.
+    Write-Host 'Validating XMem allocation hooks and desktop default heap, independent of game launch.'
+    $xmBuild = Join-Path $target 'xmem-bridge'
+    $xmSource = Join-Path $PSScriptRoot 'native/xmem_bridge'
+    $xmArgs = @('-G', 'Visual Studio 17 2022', '-A', 'x64')
+    if ($Toolchain -eq 'ClangCL') {
+        $xmOutput = (Join-Path $xmBuild 'Release').Replace('\', '/')
+        $xmArgs = $clangCmakeArguments + @("-DCMAKE_RUNTIME_OUTPUT_DIRECTORY_RELEASE:PATH=$xmOutput")
+    }
+    Invoke-Native cmake (@('-S', $xmSource, '-B', $xmBuild) + $xmArgs)
+    Invoke-Native cmake @('--build', $xmBuild, '--config', 'Release', '--target',
+        'hivor_xmem', 'hivor_xmem_hooks_test', 'hivor_xmem_defaults_test')
+    $xmDll = Join-Path $xmBuild 'Release/xmem.dll'
+    if (!(Test-Path -LiteralPath $xmDll -PathType Leaf)) { throw 'XMem native test DLL was not produced.' }
+    Invoke-Native (Join-Path $xmBuild 'Release/hivor_xmem_hooks_test.exe') @($xmDll)
+    Invoke-Native (Join-Path $xmBuild 'Release/hivor_xmem_defaults_test.exe') @($xmDll)
+
     Write-Host 'Testing and building Rust plus native C++ SDK integration in Windows x64 Release.'
     Invoke-Native cargo @('+1.98.1', 'test', '--locked', '--offline', '--release', '--all-targets', '--target', 'x86_64-pc-windows-msvc', '--target-dir', $target)
     Invoke-Native cargo @('+1.98.1', 'build', '--locked', '--offline', '--release', '--target', 'x86_64-pc-windows-msvc', '--target-dir', $target)
