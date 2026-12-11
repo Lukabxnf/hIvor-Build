@@ -120,6 +120,8 @@ pub struct GpuCapabilities {
     pub mesh_shader_tier: u32,
     pub enhanced_barriers: bool,
     pub shader_model: &'static str,
+    /// Numeric `D3D_SHADER_MODEL` (high nibble major, low nibble minor).
+    pub shader_model_value: u32,
     pub tearing_supported: bool,
     pub extended: ExtendedD3D12Caps,
 }

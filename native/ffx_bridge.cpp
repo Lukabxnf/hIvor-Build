@@ -28,7 +28,7 @@ constexpr UINT output_size = 128;
 constexpr uint64_t fsr3_version = 0xF5A5CA1E00C01006ULL;
 
 void trace(const char* step) {
-    if (GetEnvironmentVariableW(L"GTA_NATIVE_TRACE", nullptr, 0)) {
+    if (GetEnvironmentVariableW(L"HIVORBUILD_TRACE", nullptr, 0)) {
         std::fprintf(stderr, "[TRACE] FidelityFX: %s\n", step);
         std::fflush(stderr);
     }
@@ -140,8 +140,17 @@ HRESULT upload_texture(GpuTest& test, size_t index, UINT size, DXGI_FORMAT forma
 
 HRESULT run(GpuTest& test, GtaFfxSelfTestReport& report) {
     report.stage = 1;
-    D3D12_FEATURE_DATA_SHADER_MODEL shader{D3D_SHADER_MODEL_6_6};
-    HRESULT hr = test.device->CheckFeatureSupport(D3D12_FEATURE_SHADER_MODEL, &shader, sizeof(shader));
+    D3D12_FEATURE_DATA_SHADER_MODEL shader{};
+    HRESULT hr = E_INVALIDARG;
+    // Older D3D12 runtimes reject an unrecognized requested shader-model enum.
+    // Probe down to a recognized model before deciding whether FSR is supported.
+    for (const auto model : {D3D_SHADER_MODEL_6_6, D3D_SHADER_MODEL_6_5,
+             D3D_SHADER_MODEL_6_4, D3D_SHADER_MODEL_6_3, D3D_SHADER_MODEL_6_2,
+             D3D_SHADER_MODEL_6_1, D3D_SHADER_MODEL_6_0, D3D_SHADER_MODEL_5_1}) {
+        shader.HighestShaderModel = model;
+        hr = test.device->CheckFeatureSupport(D3D12_FEATURE_SHADER_MODEL, &shader, sizeof(shader));
+        if (hr != E_INVALIDARG) break;
+    }
     if (FAILED(hr)) return hr;
     D3D12_FEATURE_DATA_D3D12_OPTIONS1 wave{};
     hr = test.device->CheckFeatureSupport(D3D12_FEATURE_D3D12_OPTIONS1, &wave, sizeof(wave));
@@ -150,6 +159,8 @@ HRESULT run(GpuTest& test, GtaFfxSelfTestReport& report) {
     report.wave_ops = wave.WaveOps ? 1 : 0;
     report.wave_lane_min = wave.WaveLaneCountMin;
     report.wave_lane_max = wave.WaveLaneCountMax;
+    // A lower reported lane count alone does not reject this provider. Keep
+    // actual context creation, dispatch and GPU readback as the verification.
     if (shader.HighestShaderModel < D3D_SHADER_MODEL_6_2 || !wave.WaveOps) return DXGI_ERROR_UNSUPPORTED;
     D3D12_FEATURE_DATA_FORMAT_SUPPORT typed_uav{};
     typed_uav.Format = DXGI_FORMAT_R16G16B16A16_UNORM;
@@ -176,7 +187,7 @@ HRESULT run(GpuTest& test, GtaFfxSelfTestReport& report) {
     if (report.ffx_return_code != FFX_API_RETURN_OK || report.provider_count > ids.size()) return E_FAIL;
     bool found = false;
     for (size_t i = 0; i < report.provider_count; ++i) {
-        if (GetEnvironmentVariableW(L"GTA_NATIVE_TRACE", nullptr, 0)) {
+        if (GetEnvironmentVariableW(L"HIVORBUILD_TRACE", nullptr, 0)) {
             std::fprintf(stderr, "[TRACE] FidelityFX provider: 0x%016llX %s\n",
                 static_cast<unsigned long long>(ids[i]), names[i] ? names[i] : "(unnamed)");
             std::fflush(stderr);

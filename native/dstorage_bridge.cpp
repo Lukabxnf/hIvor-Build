@@ -27,7 +27,7 @@ using CreateCodec = HRESULT(WINAPI*)(DSTORAGE_COMPRESSION_FORMAT, UINT32, REFIID
 bool trace_enabled() noexcept {
     static const bool enabled = [] {
         wchar_t value[2]{};
-        return GetEnvironmentVariableW(L"GTA_NATIVE_TRACE", value, 2) == 1 && value[0] == L'1';
+        return GetEnvironmentVariableW(L"HIVORBUILD_TRACE", value, 2) == 1 && value[0] == L'1';
     }();
     return enabled;
 }

@@ -960,7 +960,7 @@ fn create_device_highest_fl(
 
 /// Probe highest supported Shader Model by stepping down from 6.9 to 5.1.
 /// (DirectX 12 returns E_INVALIDARG if the requested model is newer than the active runtime.)
-fn probe_highest_shader_model(device: &ID3D12Device) -> &'static str {
+fn probe_highest_shader_model(device: &ID3D12Device) -> (u32, &'static str) {
     let candidates: [(D3D_SHADER_MODEL, &'static str); 11] = [
         (D3D_SHADER_MODEL_6_9, "6.9"),
         (D3D_SHADER_MODEL_6_8, "6.8"),
@@ -990,13 +990,13 @@ fn probe_highest_shader_model(device: &ID3D12Device) -> &'static str {
         {
             for (model, label) in candidates {
                 if sm.HighestShaderModel == model {
-                    return label;
+                    return (model.0 as u32, label);
                 }
             }
-            return "6.x";
+            return (sm.HighestShaderModel.0 as u32, "6.x");
         }
     }
-    "5.1"
+    (0, "unknown")
 }
 
 #[allow(clippy::too_many_arguments)]
@@ -1089,7 +1089,7 @@ fn probe_capabilities(
         (false, false)
     };
 
-    let shader_model = probe_highest_shader_model(device);
+    let (shader_model_value, shader_model) = probe_highest_shader_model(device);
     let extended = probe_extended_caps(device);
 
     GpuCapabilities {
@@ -1110,6 +1110,7 @@ fn probe_capabilities(
         mesh_shader_tier,
         enhanced_barriers,
         shader_model,
+        shader_model_value,
         tearing_supported,
         extended,
     }

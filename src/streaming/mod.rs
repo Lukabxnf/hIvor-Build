@@ -646,7 +646,7 @@ pub fn probe_direct_storage_with_device(
         let Some(directory) = directories.into_iter().find(|d| d.join("dstorage.dll").is_file()) else {
             return unavailable("official DirectStorage DLL pair is absent from executable/dependency directory".into());
         };
-        let trace = std::env::var_os("GTA_NATIVE_TRACE").as_deref() == Some(std::ffi::OsStr::new("1"));
+        let trace = std::env::var_os("HIVORBUILD_TRACE").as_deref() == Some(std::ffi::OsStr::new("1"));
         if trace { eprintln!("[DirectStorage/Rust] DLL/hash/PE validation begin: {}", directory.display()); }
         let directory = match verified_directstorage_directory(&directory) {
             Ok(directory) => directory,

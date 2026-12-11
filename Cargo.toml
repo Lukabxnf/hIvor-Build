@@ -1,5 +1,5 @@
 [package]
-name = "gta-vi-native"
+name = "hivorbuild"
 version = "0.3.0"
 edition = "2024"
 publish = false
@@ -7,11 +7,11 @@ license = "GPL-3.0-or-later"
 description = "Independent Windows x64 native DirectX 12 runtime foundation in Rust."
 
 [lib]
-name = "gta_vi_native"
+name = "hivorbuild"
 path = "src/lib.rs"
 
 [[bin]]
-name = "hIvor"
+name = "hivorbuild"
 path = "src/main.rs"
 
 [dependencies]
@@ -26,9 +26,11 @@ windows = { version = "0.62.2", features = [
     "Win32_Graphics_Gdi",
     "Win32_Media_Audio",
     "Win32_Media_Audio_XAudio2",
+    "Win32_Media_MediaFoundation",
     "Win32_Networking_WinHttp",
     "Win32_Security",
     "Win32_System_Com",
+    "Win32_System_Com_StructuredStorage",
     "Win32_System_Diagnostics_Debug",
     "Win32_System_Kernel",
     "Win32_System_LibraryLoader",
@@ -38,6 +40,7 @@ windows = { version = "0.62.2", features = [
     "Win32_System_Threading",
     "Win32_UI_Input_KeyboardAndMouse",
     "Win32_UI_Input_XboxController",
+    "Win32_UI_Shell_PropertiesSystem",
     "Win32_UI_WindowsAndMessaging",
 ] }
 

@@ -82,6 +82,16 @@ pub fn classify_import(dll: &str, symbol: &ImportSymbol) -> ContractStatus {
         "amd_fidelityfx_loader_xbox.dll" => pending("fidelityfx", "Requires authorized Xbox descriptors/providers and engine color/depth/motion-vector integration; desktop provider availability does not establish Xbox equivalence"),
         "acphal.dll" | "xapu.dll" | "chad.dll" => pending("audio", "Requires authorized DSP command formats, codec behavior, context layouts and synchronization contracts; XAudio2 is a desktop backend only"),
         "gameinput.dll" if matches!(symbol, ImportSymbol::Ordinal { .. }) => pending("input", "GameInput ordinal ABI/version must be established from the authorized SDK; the public desktop factory alone does not verify a console ordinal"),
+        "mfplat.dll" | "mfreadwrite.dll" => {
+            if matches!(symbol, ImportSymbol::Named { name, .. }
+                if super::media_foundation::is_desktop_import(&dll_lower, name)) {
+                ContractStatus::NativeSystem
+            } else {
+                ContractStatus::UnimplementedXboxAbi {
+                    subsystem: "media", reason: "Only the seven named Media Foundation imports with registered public Windows SDK signatures are supported; this name or ordinal has no registered contract",
+                }
+            }
+        },
         "kernel32.dll" | "kernelbase.dll" | "ntdll.dll" | "user32.dll" | "gdi32.dll"
         | "advapi32.dll" | "ole32.dll" | "oleaut32.dll" | "shell32.dll" | "shlwapi.dll"
         | "ws2_32.dll" | "winhttp.dll" | "winmm.dll" | "bcrypt.dll" | "crypt32.dll"
@@ -100,7 +110,8 @@ pub fn classify_import(dll: &str, symbol: &ImportSymbol) -> ContractStatus {
 /// Refuse execution before TLS callbacks or IAT calls when any ABI is unverified.
 /// This does not prevent independent desktop subsystems from being exercised.
 pub fn validate_execution_contracts(report: &ImportAuditReport) -> Result<(), String> {
-    let mut missing = std::collections::BTreeMap::new();
+    let mut missing: std::collections::BTreeMap<String, (usize, &'static str)> =
+        std::collections::BTreeMap::new();
     for c in &report.contracts {
         let reason = match &c.status {
             ContractStatus::ProvisionalXboxBridge { note, .. } => *note,
@@ -108,11 +119,22 @@ pub fn validate_execution_contracts(report: &ImportAuditReport) -> Result<(), St
             ContractStatus::CleanRedistributableRequired { .. } => "An official redistributable and its versioned interface contract must be validated",
             _ => continue,
         };
-        missing.entry(c.dll.to_ascii_lowercase()).or_insert(reason);
+        let entry = missing
+            .entry(c.dll.to_ascii_lowercase())
+            .or_insert((0, reason));
+        entry.0 += 1;
     }
     if missing.is_empty() { return Ok(()); }
-    let details = missing.iter().map(|(dll, reason)| format!("  {dll}: {reason}")).collect::<Vec<_>>().join("\n");
-    Err(format!("Engine execution is not implemented for these {} dependency contracts:\n{}\nNo TLS callback or engine entry point was executed. Desktop self-tests remain available with --mode self-test.", missing.len(), details))
+    let total: usize = missing.values().map(|(count, _)| count).sum();
+    let details = missing
+        .iter()
+        .map(|(dll, (count, reason))| format!("  {dll} ({count} imports): {reason}"))
+        .collect::<Vec<_>>()
+        .join("\n");
+    Err(format!(
+        "Engine execution is not implemented for {} dependency modules ({} imports):\n{}\nNo TLS callback or engine entry point was executed. Desktop self-tests remain available with --mode self-test.",
+        missing.len(), total, details
+    ))
 }
 
 /// Audit all static imports of a parsed PE32+ image.
@@ -227,6 +249,92 @@ mod tests {
         assert_eq!(report.implemented_bridge_symbols, 0);
         assert_eq!(report.provisional_xbox_symbols, 2);
         assert!(validate_execution_contracts(&report).is_err());
+    }
+
+    #[test]
+    fn execution_diagnostic_counts_only_unresolved_imports_per_module() {
+        let cases = [
+            ("Example.dll", ContractStatus::NativeSystem),
+            ("EXAMPLE.dll", ContractStatus::ProvisionalXboxBridge {
+                subsystem: "test", note: "missing public contract",
+            }),
+            ("example.DLL", ContractStatus::UnimplementedXboxAbi {
+                subsystem: "test", reason: "missing private contract",
+            }),
+            ("official.dll", ContractStatus::CleanRedistributableRequired {
+                candidate_dll: "official.dll", subsystem: "test",
+            }),
+            ("verified.dll", ContractStatus::ImplementedBridge {
+                subsystem: "test", target: "verified test contract",
+            }),
+        ];
+        let report = ImportAuditReport {
+            contracts: cases.into_iter().map(|(dll, status)| SymbolContract {
+                dll: dll.into(), symbol: "TestSymbol".into(), iat_rva: 0, status,
+            }).collect(),
+            ..Default::default()
+        };
+        let error = validate_execution_contracts(&report).expect_err("unresolved imports must block");
+        assert!(error.contains("2 dependency modules (3 imports)"), "{error}");
+        assert!(error.contains("example.dll (2 imports): missing public contract"), "{error}");
+        assert!(error.contains("official.dll (1 imports)"), "{error}");
+        assert_eq!(error.matches("example.dll (").count(), 1, "DLL names are case-insensitive");
+        assert!(!error.contains("verified.dll"), "{error}");
+        assert!(error.contains("No TLS callback or engine entry point was executed."));
+    }
+
+    #[test]
+    fn media_foundation_registers_only_exact_public_named_imports() {
+        for (dll, names) in [
+            ("MFPlat.DLL", super::super::media_foundation::MFPLAT_IMPORTS),
+            ("MFReadWrite.dll", super::super::media_foundation::MFREADWRITE_IMPORTS),
+        ] {
+            for name in names {
+                assert_eq!(classify_import(dll, &ImportSymbol::Named {
+                    name: (*name).into(), iat_rva: 0,
+                }), ContractStatus::NativeSystem, "{dll}!{name}");
+            }
+            assert!(matches!(classify_import(dll, &ImportSymbol::Ordinal {
+                ordinal: 1, iat_rva: 0,
+            }), ContractStatus::UnimplementedXboxAbi { .. }));
+        }
+        for (dll, name) in [
+            ("mfplat.dll", "MFCreateSourceReaderFromMediaSource"),
+            ("mfreadwrite.dll", "MFStartup"),
+            ("mfplat.dll", "mfstartup"),
+            ("mfplat.dll", "MFUnregisteredPrivateExport"),
+            ("mfreadwrite.dll", "MFCreateSourceReaderFromURL"),
+        ] {
+            assert!(matches!(classify_import(dll, &ImportSymbol::Named {
+                name: name.into(), iat_rva: 0,
+            }), ContractStatus::UnimplementedXboxAbi { .. }), "{dll}!{name}");
+        }
+    }
+
+    #[test]
+    fn media_foundation_audit_removes_only_the_two_public_dll_blockers() {
+        let mut pe = PeImage::parse(&crate::platform::pe::tests::build_synthetic_pe32_plus())
+            .expect("synthetic PE");
+        for (dll, names) in [
+            ("MFPlat.DLL", super::super::media_foundation::MFPLAT_IMPORTS),
+            ("MFReadWrite.dll", super::super::media_foundation::MFREADWRITE_IMPORTS),
+        ] {
+            pe.imports.push(ImportModule {
+                dll: dll.into(),
+                symbols: names.iter().map(|name| ImportSymbol::Named {
+                    name: (*name).into(), iat_rva: 0,
+                }).collect(),
+            });
+        }
+        let report = audit_pe_imports(&pe);
+        assert_eq!(report.native_system_symbols, 7);
+        assert_eq!(report.provisional_xbox_symbols, 1);
+        let error = validate_execution_contracts(&report).expect_err("console ABI remains unresolved");
+        assert!(error.contains("d3d12_xs.dll"));
+        assert!(!error.contains("mfplat.dll"));
+        assert!(!error.contains("mfreadwrite.dll"));
+        pe.imports.retain(|module| module.dll.to_ascii_lowercase().starts_with("mf"));
+        assert!(validate_execution_contracts(&audit_pe_imports(&pe)).is_ok());
     }
 
     #[test]

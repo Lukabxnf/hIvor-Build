@@ -165,7 +165,7 @@ mod win64 {
             .and_then(|v| v.get(sym_id as usize).cloned())
             .unwrap_or_else(|| format!("unknown_sym#{sym_id}"));
         let msg = format!(
-            "[gta-vi-native][ABI-TRAP #{count}] Attempted unresolved symbol '{label}'; no return type is known, terminating instead of fabricating a result"
+            "[HivorBuild][ABI-TRAP #{count}] Attempted unresolved symbol '{label}'; no return type is known, terminating instead of fabricating a result"
         );
         if let Ok(mut hist) = last_trap_events().lock() {
             if hist.len() >= 32 {
@@ -214,12 +214,12 @@ mod win64 {
             String::new()
         };
         append_diagnostic_log(&format!(
-            "[gta-vi-native][VEH] Unhandled exception 0x{code:08X} at {rva_note}{access_detail}"
+            "[HivorBuild][VEH] Unhandled exception 0x{code:08X} at {rva_note}{access_detail}"
         ));
         if let Ok(hist) = last_trap_events().lock() {
             if !hist.is_empty() {
                 append_diagnostic_log(&format!(
-                    "[gta-vi-native][VEH] Recent unresolved ABI trap calls: {:?}",
+                    "[HivorBuild][VEH] Recent unresolved ABI trap calls: {:?}",
                     *hist
                 ));
             }
@@ -497,17 +497,31 @@ mod win64 {
             // TlsAlloc/TlsSetValue implement dynamic TLS, not the PE static TLS vector.
             // Keep a diagnostic map only until the OS loader/static-TLS contract is implemented.
             let tls_index_allocated = None;
-            let tls_callbacks: Vec<usize> = Vec::new();
+            let tls_callbacks: Vec<usize> = pe.tls.as_ref().map(|tls| {
+                tls.callback_rvas.iter().map(|rva| base_addr + *rva as usize).collect()
+            }).unwrap_or_default();
             let xmem_hooks_detected = pe.exports.iter().any(|e| e.name == "__XMemAllocationHooks__");
             let mut execution_restrictions = Vec::new();
-            if pe.tls.is_some() {
+            if let Some(tls) = &pe.tls {
                 execution_restrictions.push("PE static TLS requires OS loader registration and per-thread initialization; TlsSetValue is not equivalent".into());
+                warnings.push(format!(
+                    "Static TLS metadata: template={} bytes; zero-fill={}; index VA=0x{:016X}; callback RVAs={:X?}. No TLS initialization or callback was executed",
+                    tls.end_address_of_raw_data - tls.start_address_of_raw_data,
+                    tls.size_of_zero_fill, tls.address_of_index, tls.callback_rvas
+                ));
             }
             if !pe.delay_imports.is_empty() {
                 execution_restrictions.push("Delay imports were inspected/eagerly bound for diagnostics; delay-helper module handles and unload semantics are not implemented".into());
             }
-            if pe.directories[10].rva != 0 {
-                execution_restrictions.push("PE load configuration (security cookie/CFG/process registration) is not initialized by this diagnostic mapper".into());
+            if let Some(config) = pe.load_config {
+                let address = |value: Option<u64>| value.map(|value| format!("0x{value:016X}")).unwrap_or_else(|| "absent".into());
+                let flags = config.guard_flags.map(|value| format!("0x{value:08X}")).unwrap_or_else(|| "absent".into());
+                execution_restrictions.push(format!(
+                    "PE load configuration requires OS loader processing: Size={}; SecurityCookie={}; DLL_GUARD_CF={}; GuardFlags={}; CF check slot={}; dispatch slot={}; function count={:?}; EH continuation count={:?}. The diagnostic mapper does not initialize these fields",
+                    config.size, address(config.security_cookie), pe.dll_characteristics & 0x4000 != 0,
+                    flags, address(config.guard_cf_check_function_pointer), address(config.guard_cf_dispatch_function_pointer),
+                    config.guard_cf_function_count, config.guard_eh_continuation_count
+                ));
             }
             if xmem_hooks_detected {
                 execution_restrictions.push("__XMemAllocationHooks__ was detected but its undocumented data layout was not dereferenced or installed".into());
@@ -783,7 +797,7 @@ mod win64 {
             }
             ("libhttpclient.gdk.dll", _) => {
                 // Prefer our clean official Microsoft `libHttpClient.dll` (compiled from
-                // `reference/sdk/libHttpClient` alongside gta-vi-native.exe) when present and
+                // `reference/sdk/libHttpClient` alongside hivorbuild.exe) when present and
                 // screened for independence; the shared provider resolves real upstream exports only.
                 let mut candidate_dirs: Vec<PathBuf> = Vec::new();
                 if let Ok(exe) = std::env::current_exe() {

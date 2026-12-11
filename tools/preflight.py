@@ -140,7 +140,7 @@ def inventory(root, excluded_candidates=()):
                     else "local-library-candidate")
         elif p.name.lower() == "game_scarlett_master.exe":
             kind = "local-original-reference"
-        elif p.name.lower() == "gta-vi-native.exe":
+        elif p.name.lower() == "hivorbuild.exe":
             kind = "local-project-build"
         else:
             continue

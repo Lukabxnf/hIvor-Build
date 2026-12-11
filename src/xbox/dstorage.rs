@@ -375,7 +375,7 @@ pub mod abi {
 
         if !is_known_desktop {
             eprintln!(
-                "[gta-vi-native][XCRDAPI] DStorageGetFactory requested non-desktop IID {guid_str} ({label}) -> returning E_NOINTERFACE (0x80004002)"
+                "[hivorbuild][XCRDAPI] DStorageGetFactory requested non-desktop IID {guid_str} ({label}) -> returning E_NOINTERFACE (0x80004002)"
             );
             return E_NOINTERFACE;
         }
@@ -402,7 +402,7 @@ pub mod abi {
                     unsafe { gta_ds_get_factory(wide.as_ptr(), guid.as_ptr(), ppv) }
                 }
                 Err(reason) => {
-                    eprintln!("[gta-vi-native][DirectStorage] {reason}");
+                    eprintln!("[hivorbuild][DirectStorage] {reason}");
                     0x8000_4001u32 as i32
                 }
             }

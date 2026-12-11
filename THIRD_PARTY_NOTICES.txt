@@ -27,7 +27,7 @@ AMD D3D12MemoryAllocator
   Source revision: effc7adce42a12b4fec956826baaff19d7e26b19
   MIT; reference/sdk/D3D12MemoryAllocator/LICENSE.txt.
   Desktop resource allocation and memory budget queries.
-  The hIvor snapshot also contains project changes to empty-heap retention
+  The HivorBuild snapshot also contains project changes to empty-heap retention
   (SetSpareBlocks/GetEmptyBlockCount and FIFO trimming) in D3D12MemAlloc.h/.cpp.
   These modifications are preserved and are not described as pristine upstream.
 
@@ -79,6 +79,17 @@ AMD FidelityFX
   The internal desktop test explicitly selects the FSR 3 provider and supplies
   synthetic color/depth/motion/exposure resources. This does not integrate FSR
   with original-engine frames. Frame generation and DLSS are not distributed.
+
+FidelityFX Xbox API declarations
+  https://github.com/microsoft/Xbox-GDK-Samples
+  Source revision: b1e77b6ac10f95b07296025fda171ca2ddc42dbe
+  Kits/FidelityFX/api/include/xbox/ffx_api_xbox.h and ffx_api_xbox.hpp.
+  Copyright (C) 2026 Advanced Micro Devices, Inc.; MIT text retained in each file.
+  Official declarations only; no Xbox runtime binaries are distributed.
+  Historical API comparison uses AMD FidelityFX-SDK v2.3.0 source revision
+  60f4ea81909200d8542eca14dccb2628b763a9a3, ffx_api.h and ffx_upscale.h.
+  SDK 2.3 and 2.4 assign different Xbox/Vulkan backend IDs; a shared entry-point
+  name does not authorize forwarding console devices or resources to DX12.
 
 Rust dependencies, including Microsoft's windows-rs bindings
   https://github.com/microsoft/windows-rs

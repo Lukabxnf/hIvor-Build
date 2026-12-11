@@ -131,7 +131,7 @@ pub struct RelocationEntry {
     pub kind: RelocationKind,
 }
 
-#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+#[derive(Debug, Clone, PartialEq, Eq)]
 pub struct TlsDirectory {
     pub start_address_of_raw_data: u64,
     pub end_address_of_raw_data: u64,
@@ -139,6 +139,24 @@ pub struct TlsDirectory {
     pub address_of_callbacks: u64,
     pub size_of_zero_fill: u32,
     pub characteristics: u32,
+    /// Validated image-relative targets in the null-terminated callback array.
+    pub callback_rvas: Vec<u32>,
+}
+
+/// Versioned public IMAGE_LOAD_CONFIG_DIRECTORY64 metadata. A field absent from
+/// the structure's declared Size is None, rather than an invented zero value.
+/// Layout: https://learn.microsoft.com/windows/win32/api/winnt/ns-winnt-image_load_config_directory64
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub struct LoadConfigDirectory {
+    pub size: u32,
+    pub security_cookie: Option<u64>,
+    pub guard_cf_check_function_pointer: Option<u64>,
+    pub guard_cf_dispatch_function_pointer: Option<u64>,
+    pub guard_cf_function_table: Option<u64>,
+    pub guard_cf_function_count: Option<u64>,
+    pub guard_flags: Option<u32>,
+    pub guard_eh_continuation_table: Option<u64>,
+    pub guard_eh_continuation_count: Option<u64>,
 }
 
 #[derive(Debug, Clone, PartialEq, Eq)]
@@ -164,6 +182,7 @@ pub struct PeImage {
     pub relocations: Vec<RelocationEntry>,
     pub exception_entry_count: usize,
     pub tls: Option<TlsDirectory>,
+    pub load_config: Option<LoadConfigDirectory>,
 }
 
 impl PeImage {
@@ -347,7 +366,8 @@ impl PeImage {
         } else {
             0
         };
-        let tls = parse_tls(data, header_size, &sections, directories[9])?;
+        let tls = parse_tls(data, header_size, image_base, image_size, &sections, directories[9])?;
+        let load_config = parse_load_config(data, header_size, image_base, image_size, &sections, directories[10])?;
         let sha256 = sha256_hex(data);
 
         Ok(Self {
@@ -372,6 +392,7 @@ impl PeImage {
             relocations,
             exception_entry_count,
             tls,
+            load_config,
         })
     }
 
@@ -634,20 +655,130 @@ fn parse_relocations(
 fn parse_tls(
     data: &[u8],
     header_size: u32,
+    image_base: u64,
+    image_size: u32,
     sections: &[SectionHeader],
     dir: DataDirectory,
 ) -> Result<Option<TlsDirectory>, PeError> {
     if dir.rva == 0 && dir.size == 0 { return Ok(None); }
     if dir.size < 40 { return Err(PeError::InvalidStructure("partial TLS directory".into())); }
     let off = rva_to_offset(header_size, sections, dir.rva, 40, data.len())?;
-    Ok(Some(TlsDirectory {
+    let mut tls = TlsDirectory {
         start_address_of_raw_data: read_u64(data, off)?,
         end_address_of_raw_data: read_u64(data, off + 8)?,
         address_of_index: read_u64(data, off + 16)?,
         address_of_callbacks: read_u64(data, off + 24)?,
         size_of_zero_fill: read_u32(data, off + 32)?,
         characteristics: read_u32(data, off + 36)?,
-    }))
+        callback_rvas: Vec::new(),
+    };
+    if tls.end_address_of_raw_data < tls.start_address_of_raw_data {
+        return Err(PeError::InvalidStructure("TLS template has a reversed VA range".into()));
+    }
+    let template_size = tls.end_address_of_raw_data - tls.start_address_of_raw_data;
+    if tls.start_address_of_raw_data != 0 || tls.end_address_of_raw_data != 0 {
+        let start = image_va_to_rva(tls.start_address_of_raw_data, template_size, image_base, image_size, "TLS template")?;
+        if template_size != 0 {
+            rva_to_offset(header_size, sections, start, template_size as usize, data.len())?;
+        }
+    }
+    template_size.checked_add(tls.size_of_zero_fill as u64)
+        .filter(|size| *size <= u32::MAX as u64)
+        .ok_or_else(|| PeError::InvalidStructure("TLS template plus zero-fill exceeds the PE address space".into()))?;
+    if tls.address_of_index != 0 {
+        let index = image_va_to_rva(tls.address_of_index, 4, image_base, image_size, "TLS index")?;
+        if !sections.iter().any(|section| section.is_writable() && index >= section.rva
+            && index as u64 + 4 <= section.rva as u64 + section.mapped_size() as u64)
+        {
+            return Err(PeError::InvalidStructure("TLS index is outside writable image data".into()));
+        }
+    } else if template_size != 0 || tls.size_of_zero_fill != 0 {
+        return Err(PeError::InvalidStructure("TLS data has no address for its loader-assigned index".into()));
+    }
+    if tls.address_of_callbacks != 0 {
+        let mut cursor = image_va_to_rva(tls.address_of_callbacks, 8, image_base, image_size, "TLS callback array")?;
+        loop {
+            // Each read is limited to file-backed image bytes. Missing terminators
+            // therefore fail at the section boundary without an unbounded walk.
+            let entry = rva_to_offset(header_size, sections, cursor, 8, data.len())?;
+            let callback = read_u64(data, entry)?;
+            if callback == 0 { break; }
+            let target = image_va_to_rva(callback, 1, image_base, image_size, "TLS callback")?;
+            if !sections.iter().any(|section| section.is_executable() && target >= section.rva
+                && (target as u64) < section.rva as u64 + section.mapped_size() as u64)
+            {
+                return Err(PeError::InvalidStructure("TLS callback is outside executable image data".into()));
+            }
+            tls.callback_rvas.push(target);
+            cursor = cursor.checked_add(8).ok_or_else(|| PeError::InvalidStructure("TLS callback array overflows RVA".into()))?;
+        }
+    }
+    Ok(Some(tls))
+}
+
+fn image_va_to_rva(va: u64, size: u64, image_base: u64, image_size: u32, label: &str) -> Result<u32, PeError> {
+    let rva = va.checked_sub(image_base)
+        .filter(|rva| rva.checked_add(size).is_some_and(|end| end <= image_size as u64))
+        .ok_or_else(|| PeError::InvalidStructure(format!("{label} VA range is outside the image")))?;
+    u32::try_from(rva).map_err(|_| PeError::InvalidStructure(format!("{label} exceeds the PE RVA range")))
+}
+
+fn parse_load_config(
+    data: &[u8], header_size: u32, image_base: u64, image_size: u32,
+    sections: &[SectionHeader], dir: DataDirectory,
+) -> Result<Option<LoadConfigDirectory>, PeError> {
+    if dir.rva == 0 && dir.size == 0 { return Ok(None); }
+    if dir.size < 4 { return Err(PeError::InvalidStructure("partial load configuration header".into())); }
+    let off = rva_to_offset(header_size, sections, dir.rva, dir.size as usize, data.len())?;
+    let size = read_u32(data, off)?;
+    if size < 4 || size > dir.size {
+        return Err(PeError::InvalidStructure("load configuration Size exceeds its data directory or omits the header".into()));
+    }
+    let field_u64 = |offset: usize| -> Result<Option<u64>, PeError> {
+        if offset + 8 <= size as usize { Ok(Some(read_u64(data, off + offset)?)) } else { Ok(None) }
+    };
+    let config = LoadConfigDirectory {
+        size,
+        security_cookie: field_u64(88)?,
+        guard_cf_check_function_pointer: field_u64(112)?,
+        guard_cf_dispatch_function_pointer: field_u64(120)?,
+        guard_cf_function_table: field_u64(128)?,
+        guard_cf_function_count: field_u64(136)?,
+        guard_flags: if size >= 148 { Some(read_u32(data, off + 144)?) } else { None },
+        guard_eh_continuation_table: field_u64(264)?,
+        guard_eh_continuation_count: field_u64(272)?,
+    };
+    // These are addresses of image data slots, not direct function addresses.
+    for (label, pointer) in [
+        ("security cookie", config.security_cookie),
+        ("CFG check pointer", config.guard_cf_check_function_pointer),
+        ("CFG dispatch pointer", config.guard_cf_dispatch_function_pointer),
+    ] {
+        if let Some(pointer) = pointer.filter(|value| *value != 0) {
+            let rva = image_va_to_rva(pointer, 8, image_base, image_size, label)?;
+            if !sections.iter().any(|section| rva >= section.rva
+                && rva as u64 + 8 <= section.rva as u64 + section.mapped_size() as u64)
+            {
+                return Err(PeError::InvalidStructure(format!("{label} is outside mapped image sections")));
+            }
+        }
+    }
+    for (label, table, count, stride) in [
+        ("CFG function table", config.guard_cf_function_table, config.guard_cf_function_count,
+            4 + ((config.guard_flags.unwrap_or(0) >> 28) & 0xF) as u64),
+        ("EH continuation table", config.guard_eh_continuation_table, config.guard_eh_continuation_count, 4),
+    ] {
+        if let (Some(table), Some(count)) = (table, count) {
+            if count != 0 {
+                let bytes = count.checked_mul(stride).ok_or_else(|| PeError::InvalidStructure(format!("{label} size overflows")))?;
+                let rva = image_va_to_rva(table, bytes, image_base, image_size, label)?;
+                rva_to_offset(header_size, sections, rva, bytes as usize, data.len())?;
+            } else if table != 0 {
+                image_va_to_rva(table, 0, image_base, image_size, label)?;
+            }
+        }
+    }
+    Ok(Some(config))
 }
 
 fn read_u16(data: &[u8], off: usize) -> Result<u16, PeError> {
@@ -880,6 +1011,96 @@ pub(crate) mod tests {
             sha256_hex(b"abc"),
             "ba7816bf8f01cfea414140de5dae2223b00361a396177a9cb410ff61f20015ad"
         );
+    }
+
+    fn with_tls_metadata() -> Vec<u8> {
+        let mut raw = build_synthetic_pe32_plus();
+        let tls_dir = 0x98 + 112 + 9 * 8;
+        raw[tls_dir..tls_dir + 4].copy_from_slice(&0x20A0u32.to_le_bytes());
+        raw[tls_dir + 4..tls_dir + 8].copy_from_slice(&40u32.to_le_bytes());
+        // TLS index is writable; the initialized template and callback array are
+        // in this same synthetic section. Callback targets are in .text.
+        let data_characteristics = 0x98 + 240 + 40 + 36;
+        raw[data_characteristics..data_characteristics + 4]
+            .copy_from_slice(&(IMAGE_SCN_MEM_READ | IMAGE_SCN_MEM_WRITE).to_le_bytes());
+        for (offset, value) in [(0, 0x14000_20D0u64), (8, 0x14000_20D8), (16, 0x14000_20D8), (24, 0x14000_20E0)] {
+            raw[0x6A0 + offset..0x6A8 + offset].copy_from_slice(&value.to_le_bytes());
+        }
+        raw[0x6C0..0x6C4].copy_from_slice(&16u32.to_le_bytes());
+        raw[0x6D0..0x6D8].copy_from_slice(&0x0123_4567_89AB_CDEFu64.to_le_bytes());
+        raw[0x6E0..0x6E8].copy_from_slice(&0x14000_1000u64.to_le_bytes());
+        raw[0x6E8..0x6F0].copy_from_slice(&0x14000_1010u64.to_le_bytes());
+        raw
+    }
+
+    #[test]
+    fn tls_inspection_counts_callbacks_without_executing_them() {
+        let pe = PeImage::parse(&with_tls_metadata()).unwrap();
+        let tls = pe.tls.unwrap();
+        assert_eq!(tls.callback_rvas, [0x1000, 0x1010]);
+        assert_eq!(tls.end_address_of_raw_data - tls.start_address_of_raw_data, 8);
+        assert_eq!(tls.size_of_zero_fill, 16);
+    }
+
+    #[test]
+    fn tls_rejects_out_of_image_callbacks_and_unterminated_tables() {
+        let mut raw = with_tls_metadata();
+        raw[0x6E0..0x6E8].copy_from_slice(&0x14000_5000u64.to_le_bytes());
+        assert!(PeImage::parse(&raw).is_err());
+
+        let mut raw = with_tls_metadata();
+        raw[0x6B8..0x6C0].copy_from_slice(&0x14000_21F8u64.to_le_bytes());
+        raw[0x7F8..0x800].copy_from_slice(&0x14000_1000u64.to_le_bytes());
+        assert!(PeImage::parse(&raw).is_err());
+
+        let mut raw = with_tls_metadata();
+        raw[0x6A8..0x6B0].copy_from_slice(&0x14000_20C0u64.to_le_bytes());
+        assert!(PeImage::parse(&raw).is_err());
+    }
+
+    fn with_load_configuration(size: u32) -> Vec<u8> {
+        let mut raw = build_synthetic_pe32_plus();
+        let dir = 0x98 + 112 + 10 * 8;
+        raw[dir..dir + 4].copy_from_slice(&0x20A0u32.to_le_bytes());
+        raw[dir + 4..dir + 8].copy_from_slice(&size.to_le_bytes());
+        raw[0x6A0..0x6A4].copy_from_slice(&size.to_le_bytes());
+        raw
+    }
+
+    #[test]
+    fn load_configuration_distinguishes_cookie_from_cfg_and_absent_fields() {
+        let mut raw = with_load_configuration(312);
+        raw[0x6F8..0x700].copy_from_slice(&0x14000_21E0u64.to_le_bytes());
+        raw[0x710..0x718].copy_from_slice(&0x14000_21E8u64.to_le_bytes());
+        raw[0x718..0x720].copy_from_slice(&0x14000_21F0u64.to_le_bytes());
+        let pe = PeImage::parse(&raw).unwrap();
+        let config = pe.load_config.unwrap();
+        assert_eq!(config.security_cookie, Some(0x14000_21E0));
+        assert_eq!(config.guard_cf_check_function_pointer, Some(0x14000_21E8));
+        assert_eq!(config.guard_flags, Some(0));
+        assert_eq!(config.guard_cf_function_count, Some(0));
+        assert_eq!(config.guard_eh_continuation_count, Some(0));
+        assert_eq!(pe.dll_characteristics & 0x4000, 0);
+
+        let config = PeImage::parse(&with_load_configuration(96)).unwrap().load_config.unwrap();
+        assert_eq!(config.security_cookie, Some(0));
+        assert_eq!(config.guard_cf_check_function_pointer, None);
+        assert_eq!(config.guard_flags, None);
+    }
+
+    #[test]
+    fn load_configuration_checks_declared_size_and_cfg_table_stride() {
+        let mut raw = with_load_configuration(312);
+        raw[0x6A0..0x6A4].copy_from_slice(&320u32.to_le_bytes());
+        assert!(PeImage::parse(&raw).is_err());
+
+        let mut raw = with_load_configuration(312);
+        raw[0x720..0x728].copy_from_slice(&0x14000_21F8u64.to_le_bytes());
+        raw[0x728..0x730].copy_from_slice(&2u64.to_le_bytes());
+        // Two entries need ten bytes (four-byte RVA plus one extra byte each),
+        // while the fixture has only eight bytes before its section boundary.
+        raw[0x730..0x734].copy_from_slice(&0x1000_0400u32.to_le_bytes());
+        assert!(PeImage::parse(&raw).is_err());
     }
 
     #[test]

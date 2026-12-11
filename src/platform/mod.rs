@@ -4,6 +4,8 @@
 pub mod contracts;
 pub mod cpu;
 pub mod loader;
+pub mod media_foundation;
+pub mod process;
 pub mod pe;
 
 use std::path::PathBuf;
@@ -140,9 +142,9 @@ impl RuntimeConfig {
     }
 
     pub fn usage() -> &'static str {
-        "Usage: hIvor [OPTIONS]\n\
+        "Usage: HivorBuild [OPTIONS]\n\
          \n\
-         Double-clicking hIvor.exe inside the game folder (e.g. C:\\Games\\GTA VI\\)\n\
+         Double-clicking hivorbuild.exe inside the game folder (e.g. C:\\Games\\GTA VI\\)\n\
          automatically runs in 'launch' mode, discovering game_scarlett_master.exe and local\n\
          9FPR/RDS5 headers and reporting missing engine contracts before any execution.\n\
          \n\
@@ -484,7 +486,7 @@ mod win_window {
             Ok(window)
         }
 
-        /// Creates a native Win32 graphics menu owned by this hIvor window.
+        /// Creates a native Win32 graphics menu owned by this HivorBuild window.
         /// Press F10 to show or hide it; commands are returned via poll_events.
         pub fn install_graphics_menu(&mut self) -> Result<(), String> {
             if self.graphics_menu.is_some() { return Ok(()); }
@@ -538,7 +540,7 @@ mod win_window {
             if self.state.destroyed.get() { return Err("window is closed".into()); }
             if visible && self.perf_label.is_none() {
                 let class: Vec<u16> = "STATIC\0".encode_utf16().collect();
-                let text: Vec<u16> = "hIvor: desempenho\0".encode_utf16().collect();
+                let text: Vec<u16> = "HivorBuild: desempenho\0".encode_utf16().collect();
                 let label = unsafe {
                     CreateWindowExW(
                         Default::default(),
@@ -640,7 +642,7 @@ mod tests {
 
     #[test]
     fn default_mode_is_engine_launch_not_demo_window() {
-        let cfg = RuntimeConfig::from_args(["gta-vi-native"]).expect("no args");
+        let cfg = RuntimeConfig::from_args(["hivorbuild"]).expect("no args");
         assert_eq!(cfg.mode, RunMode::Launch);
         assert!(cfg.allow_clean_redistributables);
         assert!(!cfg.dry_run_launch);
@@ -649,7 +651,7 @@ mod tests {
     #[test]
     fn parses_cli_arguments_cleanly() {
         let cfg = RuntimeConfig::from_args([
-            "gta-vi-native",
+            "hivorbuild",
             "--mode",
             "self-test",
             "--width",

@@ -1,15 +1,13 @@
-#![allow(non_snake_case)] // Product name is hIvor.
-
-use gta_vi_native::platform::{self, RuntimeConfig};
+use hivorbuild::platform::{self, RuntimeConfig};
 use std::process::ExitCode;
 
 fn report(result: Result<(), String>, double_click: bool) -> ExitCode {
     match result {
         Ok(()) => ExitCode::SUCCESS,
         Err(message) => {
-            eprintln!("hIvor: {message}");
+            eprintln!("HivorBuild: {message}");
             if double_click {
-                platform::show_double_click_notice("hIvor - Native Port", &message, true);
+                platform::show_double_click_notice("HivorBuild - Native Port", &message, true);
             }
             ExitCode::FAILURE
         }
@@ -20,7 +18,7 @@ fn run() -> (Result<(), String>, bool) {
     let mut args: Vec<String> = std::env::args().collect();
     let double_click = args.len() == 1;
     if args.get(1).is_some_and(|v| v == "--version") {
-        println!("hIvor {} (first-party native runtime)", env!("CARGO_PKG_VERSION"));
+        println!("HivorBuild {} (first-party native runtime)", env!("CARGO_PKG_VERSION"));
         return (Ok(()), false);
     }
     let check_only = args.get(1).is_some_and(|v| v == "--check-startup");
@@ -52,7 +50,7 @@ fn run() -> (Result<(), String>, bool) {
             });
         return (result, false);
     }
-    (gta_vi_native::run(&config), double_click)
+    (hivorbuild::run(&config), double_click)
 }
 
 fn main() -> ExitCode {

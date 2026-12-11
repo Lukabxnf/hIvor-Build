@@ -28,7 +28,7 @@ OFFICIAL_DLL_HASHES = {
     "amd_fidelityfx_upscaler_dx12.dll": "aad4fccccb29084a655f9a4f9f613bd22c8c03fb4a0f8840148cc6543b4ccace",
 }
 CRT_NAME = re.compile(r"^(?:vcruntime140(?:_\d+)?|msvcp140(?:_\d+|_atomic_wait|_codecvt_ids)?|concrt140)\.dll$", re.I)
-PROJECT_BINARIES = {"hIvor.exe", "libHttpClient.dll", *OFFICIAL_DLL_HASHES}
+PROJECT_BINARIES = {"hivorbuild.exe", "libHttpClient.dll", *OFFICIAL_DLL_HASHES}
 
 
 def sha256(path):

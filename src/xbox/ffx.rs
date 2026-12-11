@@ -1,5 +1,8 @@
 //! Forwarding of public desktop FidelityFX descriptors to the hash-pinned AMD
-//! loader and upscaler. Private Xbox descriptor layouts are never translated.
+//! loader and upscaler. Xbox backend declarations are published in the Microsoft
+//! sample SDK, but no console-to-desktop device/resource ownership map exists.
+//! Xbox descriptors therefore remain unsupported, including the SDK 2.3 tag
+//! used by the original binary: SDK 2.4 swapped its Xbox and Vulkan backend IDs.
 //! The synthetic GPU test creates and dispatches the official FSR 3 provider;
 //! this does not supply original-engine frame resources or prove game integration.
 
@@ -92,7 +95,8 @@ pub fn effect_name_from_desc(desc_type: u64) -> &'static str {
     }
 }
 
-/// Returns true if a descriptor header targets `FFX_API_BACKEND_ID_XBOX`.
+/// Classifies the pinned SDK 2.4 backend ID only. SDK 2.3 used 0x01000000 for
+/// Xbox, so this helper cannot identify the original binary's descriptor ABI.
 pub fn is_xbox_backend_descriptor(desc_type: u64) -> bool {
     (desc_type & FFX_API_BACKEND_MASK) == FFX_API_BACKEND_ID_XBOX
 }
@@ -426,6 +430,13 @@ mod tests {
         assert_eq!(first.next, first_pointer);
         first.next = std::ptr::null_mut();
         first.desc_type = FFX_API_BACKEND_ID_XBOX | 2;
+        assert_eq!(unsafe { abi::ffx_create_context(&mut context, &mut first, std::ptr::null()) }, FFX_API_RETURN_ERROR_UNKNOWN_DESCTYPE);
+        assert!(context.is_null());
+        // Official AMD SDK 2.3.0 commit 60f4ea81909200d8542eca14dccb2628b763a9a3
+        // defines Xbox as 0x01000000; its upscaler API version is 4.1.1. This
+        // backend tag is observed at the original ffxCreateContext call site.
+        // In SDK 2.4 it collides with Vulkan and must never reach desktop FFX.
+        first.desc_type = 0x0100_0002;
         assert_eq!(unsafe { abi::ffx_create_context(&mut context, &mut first, std::ptr::null()) }, FFX_API_RETURN_ERROR_UNKNOWN_DESCTYPE);
         assert!(context.is_null());
         first.desc_type = FFX_API_EFFECT_ID_FRAMEGENERATION;

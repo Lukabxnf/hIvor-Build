@@ -39,7 +39,7 @@ struct LaunchLog {
 
 impl LaunchLog {
     fn create(dir: &Path) -> Self {
-        let path = dir.join("gta-vi-native.log");
+        let path = dir.join("hivorbuild.log");
         let _ = std::fs::write(&path, "");
         Self {
             path,
@@ -69,7 +69,7 @@ fn run_engine_launch(config: &RuntimeConfig) -> Result<(), String> {
     let exe_dir = platform::current_exe_dir();
     let game_dir = config.game_dir.clone().unwrap_or_else(|| exe_dir.clone());
     let mut log = LaunchLog::create(&game_dir);
-    log.line("=== hIvor: engine integration check ===");
+    log.line("=== HivorBuild: engine integration check ===");
     log.line(format!("CPU: {}", platform::cpu::CpuProfile::detect().summary_line()));
     let engine_exe = platform::discover_original_engine_exe(config, &game_dir)
         .ok_or_else(|| format!("Original engine binary was not found. Expected game_scarlett_master.exe in '{}', or the exact path supplied with --exe. This package contains the independent desktop runtime, not the original game.", game_dir.display()))?;
@@ -77,6 +77,9 @@ fn run_engine_launch(config: &RuntimeConfig) -> Result<(), String> {
         .map_err(|e| format!("Cannot read original engine '{}': {e}", engine_exe.display()))?;
     let audit = platform::loader::plan_image_load(&pe).map_err(|e| e.to_string())?;
     log.line(format!("[EXE] {} bytes; SHA-256={}; reference_match={}", pe.file_bytes, pe.sha256, pe.matches_original_scarlett_hash()));
+    if !pe.matches_original_scarlett_hash() {
+        return Err("Original engine SHA-256 mismatch. Use --mode inspect or --mode probe-load to examine a different executable.".into());
+    }
     if let Ok(inv) = streaming::inspect_local_game_dir(&game_dir) {
         log.line(format!("[DATA] {} RPF, {} TTPF; observed 9FPR={} / RDS5={}; unexpected_headers={}. Header recognition does not decode resources.", inv.rpf_count, inv.ttpf_count, inv.rpf_9fpr_count, inv.ttpf_rds5_count, inv.unexpected_header_count));
     }
@@ -97,9 +100,31 @@ fn run_engine_launch(config: &RuntimeConfig) -> Result<(), String> {
         { let _ = raw; log.line("[DIAGNOSTIC] Static load plan checked; Windows mapping was not executed on this host."); }
         return Ok(());
     }
-    // A PE entry address is not an authenticated C function or a complete process
-    // bootstrap contract. Do not jump into a CRT using the launcher's PEB/TLS.
-    Err("The original engine entry contract and Windows process/thread integration have not been established. Use --mode self-test to validate the independent desktop components. No game code was executed.".into())
+    #[cfg(all(windows, target_arch = "x86_64"))]
+    {
+        // Inspect dependency resolution, then release the diagnostic image. A
+        // separate Windows process must own the original image, static TLS and
+        // loader state; addresses patched into this process cannot provide them.
+        let options = platform::loader::LoadOptions {
+            allow_clean_redistributables: config.allow_clean_redistributables,
+            game_dir: Some(game_dir.clone()),
+            log_path: Some(log.path.clone()),
+        };
+        let report = {
+            let mapped = platform::loader::MappedImage::map_bytes(&pe, &raw, &options)
+                .map_err(|error| format!("Cannot resolve engine dependencies: {error}"))?;
+            platform::process::validate_native_process_readiness(&pe, &mapped.report)?;
+            mapped.report.clone()
+        };
+        let result = platform::process::launch_original_process(&engine_exe, &game_dir, &report)?;
+        log.line(format!("[PROCESS] pid={} exited with 0x{:08X} after {:.3}s",
+            result.process_id, result.exit_code, result.elapsed.as_secs_f64()));
+        if result.success() { Ok(()) } else {
+            Err(format!("The original engine process exited with 0x{:08X}", result.exit_code))
+        }
+    }
+    #[cfg(not(all(windows, target_arch = "x86_64")))]
+    { Err("Original engine process hosting requires Windows x64".into()) }
 }
 
 fn run_inspect(config: &RuntimeConfig) -> Result<(), String> {
@@ -262,7 +287,7 @@ fn run_self_test(config: &RuntimeConfig) -> Result<(), String> {
             .clone()
             .unwrap_or_else(platform::current_exe_dir);
         let cpu = platform::cpu::CpuProfile::detect();
-        println!("=== hIvor — Windows x64 Runtime Self-Test ===");
+        println!("=== HivorBuild — Windows x64 Runtime Self-Test ===");
         println!("[OK] CPU Profile: {}", cpu.summary_line());
 
         // 1. DirectX 12 Graphics Subsystem (with dynamic Agility SDK + SM 6.x + DirectX-Headers bridge)
@@ -439,6 +464,9 @@ fn run_self_test(config: &RuntimeConfig) -> Result<(), String> {
         let http = xbox::http_client::self_test_official()?;
         println!("[OK] Official libHttpClient {}: {} required exports; request_lifecycle={}, async_cleanup={}",
             http.version, http.checked_exports, http.request_lifecycle_verified, http.async_cleanup_verified);
+        let media = platform::media_foundation::self_test_desktop()?;
+        println!("[OK] Windows Media Foundation: {} imported APIs; {} PCM frames / {} bytes at {} Hz, {} channels; source-reader comparison and shutdown completed",
+            media.resolved_imports, media.pcm_frames, media.pcm_bytes, media.sample_rate, media.channels);
         println!("[NOT TESTED] Original-engine startup, proprietary resources/shaders, console ABI, Bink video, gameplay and RTX 5060 performance.");
 
         if let Some(dir) = config.game_dir.as_deref() {
@@ -463,7 +491,7 @@ fn run_dx12_smoke_loop(config: &RuntimeConfig) -> Result<(), String> {
             .clone()
             .unwrap_or_else(platform::current_exe_dir);
         let mut window = platform::NativeWindow::create(
-            "hIvor — DirectX 12 presentation test",
+            "HivorBuild — DirectX 12 presentation test",
             config.width,
             config.height,
         )?;
@@ -511,7 +539,7 @@ fn run_dx12_smoke_loop(config: &RuntimeConfig) -> Result<(), String> {
             if let Some(command) = events.graphics_menu_command {
                 if graphics_options.apply_menu_command(command) {
                     renderer.set_vsync(graphics_options.vsync);
-                    println!("hIvor own graphics selection: {graphics_options:?}");
+                    println!("HivorBuild own graphics selection: {graphics_options:?}");
                 }
             }
 
@@ -534,7 +562,7 @@ fn run_dx12_smoke_loop(config: &RuntimeConfig) -> Result<(), String> {
             frames += 1;
             if graphics_options.perf_visible && frames % 20 == 0 {
                 let avg_fps = frames as f64 / clock.elapsed_secs().max(0.001);
-                window.update_performance_text(&format!("hIvor | {avg_fps:.1} FPS | D3D12"))?;
+                window.update_performance_text(&format!("HivorBuild | {avg_fps:.1} FPS | D3D12"))?;
             }
             if graphics_options.fps_limit != 0 {
                 let min = std::time::Duration::from_secs_f64(1.0 / f64::from(graphics_options.fps_limit));

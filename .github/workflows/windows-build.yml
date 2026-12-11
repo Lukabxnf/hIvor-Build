@@ -1,4 +1,4 @@
-name: hIvor Windows x64 build and release
+name: HivorBuild Windows x64 build and release
 
 on:
   push:
@@ -87,7 +87,7 @@ jobs:
             exit 0
           fi
           cat > "$RUNNER_TEMP/release-notes.md" <<EOF
-          hIvor Windows x64 development build of commit $GITHUB_SHA.
+          HivorBuild Windows x64 development build of commit $GITHUB_SHA.
 
           This package contains the project executable, official libHttpClient built from pinned sources with WinHTTP/XAsync/WebSockets/gzip, verified DirectStorage 1.4.0 DLLs, Agility SDK 1.620.2 D3D12Core, the pinned official AMD FidelityFX desktop loader/upscaler, required release CRT DLLs, license texts and file checksums.
 

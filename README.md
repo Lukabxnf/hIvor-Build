@@ -1,4 +1,4 @@
-# hIvor — port próprio Windows x64 / DirectX 12
+# HivorBuild — port próprio Windows x64 / DirectX 12
 
 Implementação independente em Rust e C++20, com APIs públicas e SDKs oficiais. O produto de desenvolvimento é um executável Windows x64 e suas dependências permitidas. Não utiliza código, runtime, shaders substitutos ou DLLs modificadas de outros ports.
 
@@ -16,8 +16,9 @@ Implementação independente em Rust e C++20, com APIs públicas e SDKs oficiais
 | Streaming | Filas com prioridades, limites configuráveis de requests/bytes, admissão de lotes, cancelamento, encerramento e estado explícito de resultado consumido. DirectStorage 1.4.0 executa leitura real de arquivo e round-trips GDeflate/Zstd. Não presume que RPF/TTPF usem esses codecs. |
 | HTTP | DLL libHttpClient oficial compilada a partir das fontes fixadas, com WinHTTP, XAsync, XTaskQueue, WebSockets e gzip. Sem reimplementação incompleta dos callbacks. Testes de ciclo de vida/cleanup e HTTP loopback verificam comportamentos concretos; não certificam todas as APIs upstream. |
 | Áudio | Mixer PCM f32 por frames completos, controle/liberação de vozes e XAudio2.9 com submissão real de buffers. Amostras permanecem alocadas até consumo ou destruição sincronizada da voz. |
+| Media Foundation | Os sete imports públicos de MFPlat/MFReadWrite são resolvidos pelo Windows. A validação usa COM, source resolver e source reader para ler PCM em memória, comparar os samples e verificar o encerramento dos recursos. |
 | Entrada | XInput, botões, deadzones, gatilhos, vibração, teclado e cursor Windows. A sondagem GameInput usa apenas a factory pública nomeada; não interpreta um ordinal desconhecido nem representa integração completa de GameInput. |
-| PE e inicialização | Parser PE32+ com limites/overflows, relocations, imports normais/tardios, exports e forwarders. Mapeamento de diagnóstico com vida útil dos recursos e contratos explícitos; sem TLS estático fictício via TlsSetValue nem instalação de hooks XMem presumidos. |
+| PE e inicialização | Parser PE32+ com limites/overflows, relocations, imports normais/tardios, exports, forwarders, callbacks TLS e campos de load configuration. O lançamento usa um processo criado pelo Windows quando o hash e todas as dependências reais estão validados; o mapa de diagnóstico é liberado antes disso. Bridges internos ao launcher não são considerados dependências disponíveis para o processo filho. |
 
 As implementações públicas são reutilizáveis pelos subsistemas próprios. A quantidade de símbolos com nomes correspondentes não comprova ABI do motor original.
 
@@ -74,11 +75,11 @@ O Actions usa `windows-2022` com o gerador CMake **Visual Studio 17 2022**. Publ
 Extraia o pacote validado na pasta escolhida, como `C:\Games\GTA VI`, preservando o subdiretório `D3D12/`. Para instalação pelo script, use explicitamente `-Install -GameDir`; o build comum não altera a instalação do jogo.
 
 ```powershell
-.\hIvor.exe --mode self-test --warp
-.\hIvor.exe --mode self-test
-.\hIvor.exe --mode inspect --exe "C:\Games\game_scarlett_master.exe"
-.\hIvor.exe --mode probe-load --exe "C:\Games\game_scarlett_master.exe"
-.\hIvor.exe --mode launch --dry-run --game-dir "C:\Games\GTA VI" --exe "C:\Games\game_scarlett_master.exe"
+.\hivorbuild.exe --mode self-test --warp
+.\hivorbuild.exe --mode self-test
+.\hivorbuild.exe --mode inspect --exe "C:\Games\game_scarlett_master.exe"
+.\hivorbuild.exe --mode probe-load --exe "C:\Games\game_scarlett_master.exe"
+.\hivorbuild.exe --mode launch --dry-run --game-dir "C:\Games\GTA VI" --exe "C:\Games\game_scarlett_master.exe"
 ```
 
 `self-test` valida componentes desktop. DirectStorage/HTTP ausentes ou resultados incorretos falham o teste. Sem endpoint de áudio, a verificação física é marcada **SKIP**; inicialização de XAudio2 ou polling de controles não são comprovação de som audível ou entrada física. `probe-load`/`--dry-run` não executam o motor. `dx12-smoke` permanece um teste explícito de apresentação, não um jogo nem modo padrão.
@@ -93,12 +94,14 @@ Essa verificação compara tamanho, cabeçalho e hashes amostrais dos arquivos d
 
 O script executa o self-test com um monitor Windows que registra exceção, parâmetros de fast-fail, módulo e pilha no terminal. Mantém o resultado real do processo e o timeout, sem criar dumps. As DLLs DirectStorage precisam ficar junto do executável, conforme o mecanismo de localização do loader oficial.
 
-`--version` informa a versão do hIvor. `--check-startup` verifica o hash original e os contratos de inicialização e retorna erro enquanto contratos obrigatórios estiverem ausentes. Dois cliques executam a verificação de integração e mostram um único erro legível quando faltam dependências/contratos. Modos CLI não abrem diálogos modais de erro.
+`--version` informa a versão do HivorBuild. `--check-startup` verifica o hash original e os contratos de inicialização e retorna erro enquanto contratos obrigatórios estiverem ausentes. Dois cliques executam a verificação de integração e mostram um único erro legível quando faltam dependências/contratos. Modos CLI não abrem diálogos modais de erro.
+
+O nome do produto e do executável foi sincronizado com a versão do projeto no PC: `HivorBuild` / `hivorbuild.exe`. O modo `launch` verifica a identidade do original, resolve suas dependências e usa a criação normal de processo do Windows; não chama a entrada PE como uma função dentro do launcher. A validação do hospedeiro usa um executável próprio para conferir identidade do módulo principal, TLS estático em duas threads, diretório de trabalho e propagação do código de saída. Os contratos de console pendentes continuam impedindo a execução do original.
 
 ## O que falta para o motor original
 
 - Contratos autorizados de D3D12.X/ID3D12DeviceX, XMem/XALLOC e hooks, XG/tiling, XboxBvhBuilder, XCRDAPI/IDStorageFactoryX, DSP/áudio e interfaces GameInput/GDK na versão importada pelo motor.
-- Bootstrap autorizado do processo, TLS estático por thread, load configuration/CFG e semântica do ponto de entrada. Saltar para um endereço PE usando o processo do launcher não implementa essas responsabilidades.
+- Conectar implementações compatíveis das dependências originais ao hospedeiro de processo Windows. Endereços de funções e recursos alocados dentro do launcher não atendem automaticamente os imports do processo filho. O Windows administra identidade do processo, TLS e load configuration; o suporte do motor ainda depende dos seus contratos reais.
 - Decodificação documentada/autorizada dos recursos originais, shaders, texturas e geometria. `9FPR` e `RDS5` são apenas cabeçalhos observados.
 - Vídeo Bink com SDK/licença adequados e equivalência comprovada das interfaces; uma `bink2w64.dll` com imports independentes não comprova essa equivalência.
 - FidelityFX: conectar os recursos e a cadência reais do motor ao provider desktop; comprovar os contratos das chamadas originais. O teste FSR desktop não demonstra upscaling, frame generation ou denoising ativos no jogo.

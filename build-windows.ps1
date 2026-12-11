@@ -163,7 +163,7 @@ try {
         Remove-Item -LiteralPath $stage -Recurse -Force
     }
     New-Item -ItemType Directory -Path (Join-Path $stage 'D3D12') -Force | Out-Null
-    Copy-Item -LiteralPath (Join-Path $release 'hIvor.exe') -Destination $stage
+    Copy-Item -LiteralPath (Join-Path $release 'hivorbuild.exe') -Destination $stage
     Copy-Item -LiteralPath $httpDll -Destination (Join-Path $stage 'libHttpClient.dll')
     Copy-Item -LiteralPath (Join-Path $dependencies.Agility 'build/native/bin/x64/D3D12Core.dll') -Destination (Join-Path $stage 'D3D12')
     foreach ($name in @('dstorage.dll', 'dstoragecore.dll')) {
@@ -241,13 +241,13 @@ try {
     Invoke-Native python @('tools/verify_package.py', '--stage', $stage, '--write-checksums')
     Invoke-Native python @('tools/verify_package.py', '--stage', $stage, '--live-http')
     if ($RunSelfTest -or $Install) {
-        $testArgs = @((Join-Path $stage 'hIvor.exe'), '--mode', 'self-test', '--no-debug-layer')
+        $testArgs = @((Join-Path $stage 'hivorbuild.exe'), '--mode', 'self-test', '--no-debug-layer')
         if ($Warp) { $testArgs += '--warp' }
         # No game directory is passed: this test must use the newly staged DLLs.
         $selfTestStarted = Get-Date
-        $previousTrace = $env:GTA_NATIVE_TRACE
+        $previousTrace = $env:HIVORBUILD_TRACE
         try {
-            if ($env:GITHUB_ACTIONS -eq 'true') { $env:GTA_NATIVE_TRACE = '1' }
+            if ($env:GITHUB_ACTIONS -eq 'true') { $env:HIVORBUILD_TRACE = '1' }
             Invoke-Native python (@('tools/run_windows_self_test.py') + $testArgs)
         } catch {
             $originalFailure = $_
@@ -258,7 +258,7 @@ try {
                 try {
                     $crashEvents = @(Get-WinEvent -FilterHashtable @{
                         LogName = 'Application'; Id = @(1000, 1001); StartTime = $selfTestStarted
-                    } -ErrorAction Stop | Where-Object { $_.Message -like '*hIvor*' })
+                    } -ErrorAction Stop | Where-Object { $_.Message -like '*HivorBuild*' })
                 } catch {
                     # Missing logs, permissions or delayed event creation must
                     # never replace or suppress the original self-test failure.
@@ -277,7 +277,7 @@ try {
             }
             throw $originalFailure
         } finally {
-            $env:GTA_NATIVE_TRACE = $previousTrace
+            $env:HIVORBUILD_TRACE = $previousTrace
         }
         Invoke-Native python @('tools/verify_package.py', '--stage', $stage)
     }
